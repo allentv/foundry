@@ -1,10 +1,3 @@
----
-name: Agent task
-about: A task queued for the foundry factory
-labels: factory
-title: ""
----
-
 ## Scope
 
 What behavior changes, and why. One concrete outcome per sentence.

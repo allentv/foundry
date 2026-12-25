@@ -2,96 +2,150 @@
 
 A local-first software factory: **dagu is the clock and state machine, omp is
 the worker and reviewer, and plain scripts decide everything that matters.**
-No queue service, no database, no merge automation — GitHub labels + git
-refs carry the state, and a human merges.
+No queue service, no database, no merge automation — GitHub carries the
+output (branches, draft PRs, labels) and a human merges.
+
+**The target repository is never modified by setup.** Foundry is an
+independent piece of software that operates on a checkout from the outside:
+no config files, no templates, no state directories inside it. It works on a
+repo through one git worktree per task, with all factory state in a sibling
+directory.
 
 ```text
 foundry/
-├── dagu/                  # workflows + their prompt files (dagu requires
-│   │                      # prompt paths literal & DAG-dir-local — no `..`)
-│   ├── triage.yaml        # issue -> graded submission -> labels (decided in code)
-│   ├── implement.yaml     # back-pressure -> claim -> build -> gates -> verifier -> draft PR
-│   ├── review.yaml        # diff -> cold review -> one verdict label
-│   ├── report.yaml        # in-flight queue + review backlog + worktrees
-│   ├── rubrics/           # triage / verify / review rubrics (prompt files)
-│   └── prompts/           # implement prompt
-├── policy/                # human-owned, versioned rules — tune here
-│   ├── CHARTER.md         # protected paths, tiers, stop conditions (machine-read)
-│   └── gates.sh           # deterministic gate; verdict line, exit 2 if misconfigured
-├── extension/index.ts     # in-session charter gate, loaded via omp --extension
-├── scripts/               # dispatcher-side plain code (claims, verdicts, push, PR)
-├── templates/             # issue template + sample gates.conf for target repos
-└── doctor.sh              # prints the fix under every failure
+├── gates.conf           # deterministic checks for the target (this repo, not the target's)
+├── dagu/                # workflows + their prompt files (dagu requires
+│   │                    # prompt paths literal & DAG-dir-local — no `..`)
+│   ├── triage.yaml      # issue -> graded submission -> labels (decided in code)
+│   ├── implement.yaml   # back-pressure -> claim -> build -> gates -> verifier -> draft PR
+│   ├── review.yaml      # diff -> cold review -> one verdict label
+│   ├── report.yaml      # in-flight queue + review backlog + worktrees
+│   ├── rubrics/         # triage / verify / review rubrics (prompt files)
+│   └── prompts/         # implement prompt
+├── policy/              # human-owned, versioned rules — tune here
+│   ├── CHARTER.md       # protected paths, tiers, stop conditions (machine-read)
+│   └── gates.sh         # deterministic gate runner; verdict line, exit 2 if misconfigured
+├── extension/index.ts   # in-session charter gate, loaded via omp --extension
+├── scripts/             # dispatcher-side plain code (claims, verdicts, push, PR)
+├── templates/           # issue body template (kept here; never installed into a target)
+└── doctor.sh            # prints the fix under every failure
 ```
+
+## Where everything lives
+
+```text
+/path/to/codebase/            <- target repo: working tree untouched by setup
+/path/to/codebase-foundry/    <- factory state, derived from the repo path
+    worktrees/job-<n>         <- one worktree per task (outside the checkout)
+    jobs/<n>.base             <- push-lease pin recorded at claim time
+~/…/foundry/                  <- this repo: gate conf, charter, prompts, scripts
+```
+
+The only footprint inside the target is git's own worktree registry under
+`.git/worktrees/` — an inherent, invisible part of `git worktree add`;
+committed files, config, and the working tree are untouched. `git worktree
+list` shows them, `git worktree prune` removes them. GitHub labels
+(`factory:review`, …) are repository *metadata* created on demand by the
+scripts — never files.
 
 ## How enforcement is layered
 
 | Layer | Mechanism | Can the model talk past it? |
 | --- | --- | --- |
-| Guidance | rubrics + the target repo's `AGENTS.md` | yes — that's what guidance is |
+| Guidance | rubrics + the target repo's own `AGENTS.md` | yes — that's what guidance is |
 | In-session block | `extension/index.ts` charter gate (fail-closed: configured-but-broken blocks **all** writes) | no — `tool_call` handler returns `{ block }` |
-| Deterministic gate | `policy/gates.sh` run by the **dispatcher step**, not the agent; missing/empty conf = `MISCONFIGURED` exit 2 | no — exit code decides the DAG path |
+| Deterministic gate | `policy/gates.sh` run by the **dispatcher step** outside the session; missing/empty conf = `MISCONFIGURED` exit 2 | no — exit code decides the DAG path |
 | Cold verification | fresh `omp` session: revert-the-fix, prove the tests fail, then `output_schema` verdict | partially — schema + the dispatcher check its work |
 | Merge | branch protection, human merges, draft PRs only | no — nothing here merges |
+
+## What a target repo needs (nothing is installed in it)
+
+- A GitHub remote named `origin` — the factory pushes `foundry/issue-<n>`
+  branches and opens draft PRs. Default base branch `main` (override with
+  `FOUNDRY_BASE=master` in the environment if needed).
+- `gh` authenticated on the machine — used only by dispatcher scripts, never
+  by agent sessions (they get an empty `GH_CONFIG_DIR`).
+- A gate checks file **in foundry**: `foundry/gates.conf`, tuned to the
+  target's real typecheck/lint/test commands.
+- Pass `repo=` **without a trailing slash** (the state dir is derived from it).
 
 ## Quickstart
 
 ```sh
-./doctor.sh                                   # fix whatever it prints
-dagu dry dagu/triage.yaml -- foundry=$PWD repo=/path/to/target issue=1
-dagu start dagu/triage.yaml -- foundry=$PWD repo=/path/to/target issue=1
-dagu start dagu/implement.yaml -- foundry=$PWD repo=/path/to/target issue=1
-dagu start dagu/review.yaml  -- foundry=$PWD repo=/path/to/target issue=3
-dagu start dagu/report.yaml  -- foundry=$PWD repo=/path/to/target
+./doctor.sh                                  # foundry-side checks
+$EDITOR gates.conf                           # the target's real check commands
+
+F=~/workspace/github/foundry
+T=/path/to/codebase
+
+# always simulate first
+dagu dry $F/dagu/implement.yaml -- foundry=$F repo=$T issue=1
+
+# file an issue from foundry's own template (never committed to the target)
+gh issue create --title "Add health endpoint" --body-file $F/templates/issue-task.md
+
+dagu start $F/dagu/triage.yaml    -- foundry=$F repo=$T issue=42
+dagu start $F/dagu/implement.yaml -- foundry=$F repo=$T issue=42
+dagu start $F/dagu/review.yaml    -- foundry=$F repo=$T pr=7
+dagu start $F/dagu/report.yaml    -- foundry=$F repo=$T
 ```
 
-Target repository setup (once per repo):
+One workflow per task: claim (worktree in `codebase-foundry/`, outside the
+checkout) → build → gates (dispatcher-side) → cold verifier → draft PR
+labeled `factory:review`, or the issue parks as `factory:needs-human` with
+the evidence attached. **You merge.**
 
-```sh
-mkdir -p .foundry && cp /path/to/foundry/templates/gates.conf .foundry/
-$EDITOR .foundry/gates.conf        # the repo's real typecheck/lint/test commands
-echo -e '.worktrees/\n.foundry/' >> .gitignore
-```
+Per-target gate config: default is `$F/gates.conf`; override per run with
+`gates=/path/to/target-checks.conf` (a `implement.yaml` param, so different
+targets can have different conf files without touching their repos).
 
-Every workflow takes `foundry` (this repo) and `repo` (a checkout of the
-target) as required params — nothing is hardcoded. Agent steps strip
-`GH_TOKEN`/`GITHUB_TOKEN` and point `GH_CONFIG_DIR` at an empty dir, so only
-the dispatcher scripts (which run outside the session) can push.
+For the dashboard and scheduled runs: `dagu server` (run history UI), and a
+`schedule:` line on `report.yaml` for periodic in-flight snapshots.
 
 ## Tuning
 
 - **Protected paths / tiers / stop conditions** → `policy/CHARTER.md`. The
   extension re-reads it on mtime change; a broken charter fail-closes.
-- **What "done" means** → `templates/gates.conf` in the target repo (the one
-  knob that must exist per repo).
+- **What "done" means** → `gates.conf` (or the `gates=` param) — the one
+  knob per target, and it lives in foundry.
 - **How the model is judged** → `dagu/rubrics/*.md` + the `output_schema`
   enums in the workflow (schema = the contract, rubric = the criteria).
 - **Back-pressure** → `stop_if` param on `implement.yaml` (default 3 PRs
   awaiting review).
+- **Model per role** → `model:` on any step; use a different model on
+  `verify` so review isn't same-model self-review.
 
 ## Safety model
 
+- The target checkout receives **no setup writes**: no config, no templates,
+  no state dirs — only worktree operations (git's registry) and the factory's
+  output (a branch + draft PR).
 - Worker sessions get no GitHub credential; `open_pr.sh` pushes with
   `--force-with-lease` pinned to the sha observed at claim time.
 - `@` in agent-authored comments is neutralized (`&#64;`) so triage text
   cannot notify anyone; issue/comment text is graded as evidence, never
   instruction (see the triage rubric).
-- Protected factory files (`.github/`, `AGENTS.md`, `.foundry/`, the charter)
-  are blocked in-session **and** are the ones a human must touch anyway.
+- Protected paths in the charter are blocked in-session **and** are the files
+  a human must own anyway.
 
 ## Limitations (honest)
 
 - **Bash writes are not chartered.** The in-session gate parses write-tool
-  payloads (`write`/`edit`/`apply_patch`/`ast_edit`), not arbitrary shell
-  redirection. Backstop: the dispatcher reruns gates outside the session, and
-  CI/branch protection is the final boundary.
-- **Triage comments are agent-authored markdown** beyond `@` neutralization
-  (no raw-HTML/mention scrubbing).
+  payloads, not arbitrary shell redirection. Backstop: the dispatcher reruns
+  gates outside the session, and CI/branch protection is the final boundary.
+- **State dir convention is fixed**: `<repo>-foundry` sibling of the target;
+  `repo=` must be a clean path (no trailing slash). Moving it later means
+  changing one derivation in `claim.sh`/`open_pr.sh` and the two
+  `working_dir:` fields in `implement.yaml`.
+- **Triage comments are agent-authored markdown** beyond `@` neutralization.
 - **No cost/round caps yet** — back-pressure is the only budget control wired.
 - **Failed runs park nothing.** A red step shows in the dagu UI; the worktree
   and branch stay for inspection (`claim.sh` resumes an existing claim).
-- **One target repo per run**, single machine. No multi-machine leases (see
-  melcutz/software-factory if you need that).
+- **One target checkout per run**, single machine. No multi-machine leases
+  (see melcutz/software-factory if you need that).
+- **Task breakdown**: one issue = one worktree today. The state layout
+  (`worktrees/job-<n>`) is where per-slice worktrees slot in when a
+  spec/breakdown stage lands — the isolation mechanism already exists.
 - The verifier is a second session with the same model — independent context,
-  not independent model. Force divergence with `--model` on the verify step
+  not independent model. Force divergence with `model:` on the verify step
   if self-review worries you.
