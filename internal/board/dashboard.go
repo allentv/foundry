@@ -171,7 +171,7 @@ func repoFromRemoteURL(raw string) (string, error) {
 			return "", badURL
 		}
 		u = strings.Trim(rest[j+1:], "/")
-	} else if c := strings.Index(u, ":"); c >= 0 && (strings.Index(u, "/") < 0 || c < strings.Index(u, "/")) {
+	} else if c := strings.Index(u, ":"); c >= 0 && (!strings.Contains(u, "/") || c < strings.Index(u, "/")) {
 		// scp-style: git@host:owner/repo — a colon before any slash.
 		u = strings.Trim(u[c+1:], "/")
 	}

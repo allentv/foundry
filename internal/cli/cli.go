@@ -54,7 +54,7 @@ func bootstrapPATH() {
 		}
 		p = d + ":" + p
 	}
-	os.Setenv("PATH", p)
+	_ = os.Setenv("PATH", p)
 }
 
 // configDir is ${XDG_CONFIG_HOME:-$HOME/.config}.
@@ -115,7 +115,7 @@ func parseOptions(args []string) (o options, code int, done bool) {
 // `[ -n "$base" ] && export FOUNDRY_BASE="$base"`).
 func (o options) applyBase() {
 	if o.base != "" {
-		os.Setenv("FOUNDRY_BASE", o.base)
+		_ = os.Setenv("FOUNDRY_BASE", o.base)
 	}
 }
 

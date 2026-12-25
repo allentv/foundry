@@ -48,13 +48,13 @@ func TestRootDirExecutableResolution(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer src.Close()
+		defer func() { _ = src.Close() }()
 		out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := io.Copy(out, src); err != nil {
-			out.Close()
+			_ = out.Close()
 			t.Fatal(err)
 		}
 		if err := out.Close(); err != nil {

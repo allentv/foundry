@@ -111,7 +111,7 @@ func captureStdout(t *testing.T, fn func() int) (int, string) {
 		t.Fatal(err)
 	}
 	out, err := io.ReadAll(r)
-	r.Close()
+	_ = r.Close()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func captureStderr(t *testing.T, fn func() int) (int, string) {
 		t.Fatal(err)
 	}
 	out, err := io.ReadAll(r)
-	r.Close()
+	_ = r.Close()
 	if err != nil {
 		t.Fatal(err)
 	}

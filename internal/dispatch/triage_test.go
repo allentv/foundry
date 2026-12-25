@@ -20,8 +20,6 @@ func setTriageEnv(t *testing.T, target, issue, whatNow, whatNext, whereStart,
 	t.Setenv("SUMMARY", summary)
 }
 
-var triageLabels = []string{"factory:needs-info", "factory:needs-maintainer", "factory:ready"}
-
 // Task 1.4 / spec: triage-verdicts — fixed verdict mapping, exactly one
 // verdict label applied while the two others are removed, and one comment
 // per triage. gh argv is captured through the fake runner.

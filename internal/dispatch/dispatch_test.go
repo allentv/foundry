@@ -62,13 +62,13 @@ func runCaptured(t *testing.T, fn func() int) (string, int) {
 	}()
 	code := func() (code int) {
 		defer func() {
-			w.Close()
+			_ = w.Close()
 			os.Stdout = old
 		}()
 		return fn()
 	}()
 	out := <-done
-	r.Close()
+	_ = r.Close()
 	return out, code
 }
 

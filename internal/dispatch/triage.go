@@ -55,7 +55,8 @@ func runTriage(_ []string) int {
 	add := "factory:" + verdict
 	for _, l := range []string{"factory:needs-info", "factory:needs-maintainer", "factory:ready"} {
 		if l != add {
-			execx.Capture(target, "gh", "issue", "edit", issue, "--remove-label", l)
+			// Removal of an absent label fails; that is expected here.
+			_, _ = execx.Capture(target, "gh", "issue", "edit", issue, "--remove-label", l)
 		}
 	}
 	if execx.ExecInherit(target, "gh", "issue", "edit", issue, "--add-label", add) != 0 {

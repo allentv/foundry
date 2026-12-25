@@ -36,7 +36,8 @@ func runReview(_ []string) int {
 
 	// Clear every prior verdict label first, so exactly one remains.
 	for _, l := range []string{"factory-approved", "factory-request-changes", "factory-close"} {
-		execx.Capture(target, "gh", "pr", "edit", pr, "--remove-label", l)
+		// Removal of an absent label fails; that is expected here.
+		_, _ = execx.Capture(target, "gh", "pr", "edit", pr, "--remove-label", l)
 	}
 	if execx.ExecInherit(target, "gh", "label", "create", label,
 		"--color", color, "--description", "Foundry review verdict", "--force") != 0 {

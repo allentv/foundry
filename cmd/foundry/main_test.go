@@ -73,8 +73,8 @@ func captureRun(t *testing.T, args []string) (int, string) {
 	os.Stderr = ew
 	code := run(args)
 	os.Stderr = old
-	ew.Close()
+	_ = ew.Close()
 	errOut, _ := io.ReadAll(er)
-	er.Close()
+	_ = er.Close()
 	return code, string(errOut)
 }

@@ -47,12 +47,12 @@ func runCapture(t *testing.T, fn func() int) (int, string, string) {
 	os.Stdout, os.Stderr = ow, ew
 	code := fn()
 	os.Stdout, os.Stderr = oldOut, oldErr
-	ow.Close()
-	ew.Close()
+	_ = ow.Close()
+	_ = ew.Close()
 	out, _ := io.ReadAll(or)
 	errOut, _ := io.ReadAll(er)
-	or.Close()
-	er.Close()
+	_ = or.Close()
+	_ = er.Close()
 	return code, string(out), string(errOut)
 }
 
