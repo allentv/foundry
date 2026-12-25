@@ -25,3 +25,61 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
+
+  # Keeps this job AFTER lint so check-pins still reads the first
+  # `version:` line of this file as the golangci-lint pin.
+  frontend:
+    name: webui dist freshness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - name: Install frontend deps
+        working-directory: webui
+        run: pnpm install --frozen-lockfile
+      - name: Lint webui (oxlint)
+        working-directory: webui
+        run: pnpm lint
+      - name: Check webui formatting (oxfmt)
+        working-directory: webui
+        run: pnpm fmt:check
+      - name: Install chromium (vitest browser mode)
+        working-directory: webui
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Unit tests (jsdom)
+        working-directory: webui
+        run: pnpm test
+      - name: Browser tests (chromium)
+        working-directory: webui
+        run: pnpm test:browser
+      - name: Build webui
+        working-directory: webui
+        run: pnpm build
+      - name: dist freshness (committed webui/dist must match a fresh build)
+        run: |
+          if ! git diff --exit-code webui/dist; then
+            echo "::error::webui/dist is stale — run 'pnpm build' in webui/ and commit the regenerated dist"
+            exit 1
+          fi
+      - name: shipping greps (no external URLs, no engine vocabulary)
+        run: |
+          fail=0
+          # Bare https?:// is deliberately not grepped: React/Radix embed
+          # w3.org XML-namespace strings. Only asset references fail.
+          if grep -rE 'src="https?://|href="https?://|url\(https?://' webui/dist; then
+            echo "::error::external asset reference in webui/dist (see above)"
+            fail=1
+          fi
+          # `\.log` narrowed to slash-anchored paths: the bare pattern
+          # false-positives on React Scheduler's minified `t.log`
+          # (console alias) — the ban targets LOG FILE PATHS, not the word.
+          if grep -riE 'dagu|run.?id|/[\w.-]+\.log\b|/tmp/' webui/dist; then
+            echo "::error::engine vocabulary in webui/dist (see above)"
+            fail=1
+          fi
+          exit "$fail"

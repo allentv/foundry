@@ -21,6 +21,42 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
+      # Frontend freshness gate (node/pnpm pins match .mise.toml). Kept
+      # after golangci-lint so check-pins still reads this file's first
+      # `version:` line as the golangci-lint pin.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - name: Install frontend deps
+        working-directory: webui
+        run: pnpm install --frozen-lockfile
+      - name: Lint webui (oxlint)
+        working-directory: webui
+        run: pnpm lint
+      - name: Check webui formatting (oxfmt)
+        working-directory: webui
+        run: pnpm fmt:check
+      - name: Install chromium (vitest browser mode)
+        working-directory: webui
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Unit tests (jsdom)
+        working-directory: webui
+        run: pnpm test
+      - name: Browser tests (chromium)
+        working-directory: webui
+        run: pnpm test:browser
+      - name: Build webui
+        working-directory: webui
+        run: pnpm build
+      - name: dist freshness (committed webui/dist must match a fresh build)
+        run: |
+          if ! git diff --exit-code webui/dist; then
+            echo "::error::webui/dist is stale — run 'pnpm build' in webui/ and commit the regenerated dist"
+            exit 1
+          fi
 
   build:
     needs: verify
