@@ -166,9 +166,10 @@ For the dashboard and scheduled runs: `dagu server` (run history UI), and a
 - **Bash writes are not chartered.** The in-session gate parses write-tool
   payloads, not arbitrary shell redirection. Backstop: the dispatcher reruns
   gates outside the session, and CI/branch protection is the final boundary.
-- **State dir convention is fixed**: `<repo>-foundry` sibling of the target;
-  `repo=` must be a clean path (no trailing slash). Moving it later means
-  changing one derivation in `claim.sh`/`open_pr.sh` and the two
+- **State dir convention is fixed**: `<repo>-foundry` sibling of the target.
+  The wrapper normalizes and absolutizes the path; when calling `dagu …`
+  directly, pass `repo=` without a trailing slash. Moving the state dir later
+  means changing one derivation in `claim.sh`/`open_pr.sh` and the two
   `working_dir:` fields in `implement.yaml`.
 - **Triage comments are agent-authored markdown** beyond `@` neutralization.
 - **No cost/round caps yet** — back-pressure is the only budget control wired.
@@ -182,3 +183,9 @@ For the dashboard and scheduled runs: `dagu server` (run history UI), and a
 - The verifier is a second session with the same model — independent context,
   not independent model. Force divergence with `model:` on the verify step
   if self-review worries you.
+- **dagu version coupling**: the workflows use the dagu v2 schema
+  (`harness.run`, list-form `params`); npm ships an incompatible v1. The
+  installer pins **2.31.1** — the only version tested.
+- **Container coverage is install-level**: in docker, the one-liner, dagu
+  bootstrap, `doctor`, and `--dry` are verified; a full agent pipeline inside
+  a container (omp + `gh` credentials + a live target) is not yet tested.
