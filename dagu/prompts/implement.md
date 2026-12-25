@@ -6,7 +6,7 @@ number, labels, and body arrive on stdin. Work in this worktree only.
 ## Hard rules (charter and session both enforce these)
 
 - The charter extension blocks writes under protected paths
-  (`.github/`, `.git/`, `.foundry/`, `AGENTS.md`, `CLAUDE.md`). Treat a block
+  (`.github/`, `.git/`, `AGENTS.md`, `CLAUDE.md`). Treat a block
   as final — do not work around it; report it in your summary instead.
 - Do not `git push`, do not run `gh` — no credentials, and the dispatcher
   pushes after verification. Commit locally.
@@ -24,10 +24,12 @@ number, labels, and body arrive on stdin. Work in this worktree only.
 3. Write or update the failing test FIRST; show it fails for the reported
    reason.
 4. Implement the smallest change that makes it pass.
-5. Run the checks: `.foundry/gates.conf` via
-   `<foundry>/policy/gates.sh` if present (`FOUNDRY_GATES_CONF=.foundry/gates.conf`),
-   otherwise the repo's own typecheck/lint/test commands. The dispatcher
-   reruns them; a green you cannot reproduce locally will fail the run.
+5. Run the gate exactly as the dispatcher will:
+   `FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/policy/gates.sh"`
+   (both variables are set in your environment). If `$GATES` is missing,
+   fall back to the repo's own typecheck/lint/test commands. The dispatcher
+   reruns the gate outside your session; a green you cannot reproduce
+   locally will fail the run.
 6. Commit with a message that states the issue number and the behavior
    change. Leave the worktree clean (`git status --porcelain` empty).
 

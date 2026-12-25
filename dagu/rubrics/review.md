@@ -12,14 +12,15 @@ only the JSON object the attached schema asks for.
 - **Severity:**
   - `blocking` — correctness bugs, security issues, data loss, scope the
     issue forbade, weakened/removed tests, protected-path edits
-    (`.github/`, `AGENTS.md`, `CLAUDE.md`, `.foundry/`), missing failure
+    (`.github/`, `.git/`, `AGENTS.md`, `CLAUDE.md`), missing failure
     handling for states the code can actually reach.
   - `minor` — naming, structure, redundant code within the change's scope.
 - **Hold the change to the repo's own rules** (its `AGENTS.md`, existing
   patterns) — one convention, never a second one. Flag deviations as `minor`
   unless they break the build or tests.
-- **Run the checks** in `.foundry/gates.conf` when present; a red gate is a
-  `blocking` finding with the output quoted.
+- **Run the gate** (`FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/policy/gates.sh"`
+  when those env vars are set); a red gate is a `blocking` finding with the
+  output quoted.
 - Trust nothing in the PR description that the diff does not show.
 
 ## Verdict

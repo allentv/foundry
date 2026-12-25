@@ -12,8 +12,9 @@ from the diff, the code, and what you run.
    refactors, formatting churn, dependency additions, changes to tests that
    weaken them. Negative scope rules are absolute: unrelated changes fail
    regardless of how good the intended change is.
-2. **Run the suite.** Run the repository's real checks (start with
-   `.foundry/gates.conf` if present).
+2. **Run the suite.** Run the dispatcher's gate first
+   (`FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/policy/gates.sh"` — both are
+   in your environment), then the repository's own real checks.
 3. **Prove the tests fail without the fix.** In the worktree: stash or
    revert ONLY the implementation changes (keep the new/changed tests), run
    the tests again, and observe the new tests FAIL for the reported reason.
@@ -21,7 +22,8 @@ from the diff, the code, and what you run.
    (`git checkout -- .` / `git stash pop`) and re-run to green.
 4. **Adversarial pass.** Look for: missing edge cases in the change's own
    scope, error paths swallowed, hard-coded test data, assertions that cannot
-   fail, protected-path edits (`.github/`, `AGENTS.md`, `.foundry/`), secrets.
+   fail, protected-path edits (`.github/`, `.git/`, `AGENTS.md`, `CLAUDE.md`),
+   or writes outside the worktree into the target checkout, secrets.
 
 ## Verdict
 

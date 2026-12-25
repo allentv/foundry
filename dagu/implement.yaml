@@ -15,6 +15,10 @@ params:
     type: string
     required: true
     description: GitHub issue number to implement
+  - name: gates
+    type: string
+    eval: "${params.foundry}/gates.conf"
+    description: Gate checks conf (outside the target repo); defaults to foundry/gates.conf
   - name: stop_if
     type: integer
     default: 3
@@ -54,13 +58,15 @@ steps:
     depends: fetch
     action: harness.run
     timeout_sec: 1800
-    working_dir: ${params.repo}/.worktrees/job-${params.issue}
+    working_dir: ${params.repo}-foundry/worktrees/job-${params.issue}
     env:
       # Agent session holds no GitHub credential; the dispatcher pushes.
       - GH_TOKEN=
       - GITHUB_TOKEN=
       - GH_CONFIG_DIR=${params.foundry}/.gh-empty
       - FOUNDRY_CHARTER=${params.foundry}/policy/CHARTER.md
+      - FOUNDRY_ROOT=${params.foundry}
+      - GATES=${params.gates}
     with:
       provider: omp
       prompt_files:
@@ -74,20 +80,24 @@ steps:
       - TARGET_REPO=${params.repo}
       - ISSUE=${params.issue}
       - FOUNDRY_ROOT=${params.foundry}
+      - GATES=${params.gates}
+      - WT=${params.repo}-foundry/worktrees/job-${params.issue}
     run: |
-      cd "$TARGET_REPO/.worktrees/job-$ISSUE" || exit 1
-      FOUNDRY_GATES_CONF=.foundry/gates.conf "$FOUNDRY_ROOT/policy/gates.sh"
+      cd "$WT" || exit 1
+      FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/policy/gates.sh"
 
   - id: verify
     depends: gates
     action: harness.run
     timeout_sec: 900
-    working_dir: ${params.repo}/.worktrees/job-${params.issue}
+    working_dir: ${params.repo}-foundry/worktrees/job-${params.issue}
     env:
       - GH_TOKEN=
       - GITHUB_TOKEN=
       - GH_CONFIG_DIR=${params.foundry}/.gh-empty
       - FOUNDRY_CHARTER=${params.foundry}/policy/CHARTER.md
+      - FOUNDRY_ROOT=${params.foundry}
+      - GATES=${params.gates}
     with:
       provider: omp
       prompt_files:
