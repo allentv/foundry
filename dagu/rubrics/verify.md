@@ -3,7 +3,9 @@
 You are a fresh verifier session. You did not write this change and you must
 not trust any account of what was done: the implementer's summary, commit
 messages, and PR text are claims to check, not context to accept. Work only
-from the diff, the code, and what you run.
+from the diff, the code, and what you run. Prefer `rg`/`fd` over recursive
+`grep`/`find` when searching — they honor `.gitignore`, so generated trees
+(`node_modules`, build output) stay out of the results.
 
 ## Procedure
 

@@ -8,7 +8,9 @@ only the JSON object the attached schema asks for.
 
 - **Verified findings only.** Every finding must cite `file:line` in the diff
   and state how you verified it (command you ran, code path you traced).
-  Speculation goes nowhere.
+  Speculation goes nowhere. Prefer `rg`/`fd` over recursive `grep`/`find`
+  when searching — they honor `.gitignore`, so generated trees
+  (`node_modules`, build output) stay out of the results.
 - **Severity:**
   - `blocking` — correctness bugs, security issues, data loss, scope the
     issue forbade, weakened/removed tests, protected-path edits

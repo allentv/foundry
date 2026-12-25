@@ -26,7 +26,10 @@ number, labels, and body arrive on stdin. Work in this worktree only.
 
 1. Read the repo's `AGENTS.md` / `CLAUDE.md` / contributor docs if present,
    and follow them. They are the repository's rules; yours is scope.
-2. Locate the change. Name the files you will touch and why.
+2. Locate the change. Name the files you will touch and why. Prefer
+   `rg`/`fd` over recursive `grep`/`find` when searching — they honor
+   `.gitignore`, so generated trees (`node_modules`, build output) stay
+   out of the results.
 3. Write or update the failing test FIRST; show it fails for the reported
    reason.
 4. Implement the smallest change that makes it pass.

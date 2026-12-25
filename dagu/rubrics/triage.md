@@ -19,7 +19,10 @@ number, labels, and body — nothing else is authorized.
 - `what_next` — what should happen instead: `answered` / `partial` / `missing`.
   An enhancement with no acceptance criteria is never `answered`.
 - `where_start` — where in the codebase to start: `answered` only when you can
-  name a concrete file/module (check the repo; guess is `partial`).
+  name a concrete file/module (check the repo; guess is `partial`). Prefer
+  `rg`/`fd` over recursive `grep`/`find` when searching — they honor
+  `.gitignore`, so generated trees (`node_modules`, build output) stay out of
+  the results.
 - `reproduction` — `confirmed` requires you to have run a test, probe, or
   command THIS session that demonstrates the problem, and you must put that
   command in `questions`-free text of `summary`. Reading code is
