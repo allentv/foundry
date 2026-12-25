@@ -59,6 +59,21 @@ never writes into a target checkout, draft PRs only — humans merge.
   keep the `## Protected paths` heading exactly).
 - In-session enforcement: `extension/index.ts` (omp extension; note the
   loader breaks on `x://`-style regex literals — parse schemes as strings).
+- **Frontend**: `webui/` is a Vite + React + TypeScript project built with
+  pnpm (CSS Modules + native CSS, Radix UI primitives, no CSS framework).
+  `mise install` provides node 22 and pnpm 12 — never npm/yarn. After
+  touching `webui/src/`, run `pnpm install` / `pnpm build` in `webui/` and
+  **commit the regenerated `webui/dist/`**: the binary embeds it
+  (`go:embed`) and CI fails a stale dist (freshness check). Sources are
+  linted and formatted with oxlint/oxfmt — `pnpm lint` (check:
+  `pnpm fmt:check`, write: `pnpm fmt`) from `webui/` — scoped to `webui/`
+  ONLY (`extension/index.ts` excluded); configs live at
+  `webui/.oxlintrc.json` and `webui/.oxfmtrc.json`, and CI runs both
+  checks before the build. Tests: `pnpm test` is the fast jsdom suite
+  (no browser needed); `pnpm test:browser` is real chromium via Vitest
+  browser mode (one-time `pnpm exec playwright install chromium`); CI
+  runs both before the build. Frontend deps are dev-only and never touch
+  `go.mod` — the *no new Go dependencies* hard rule is unchanged.
 
 ## Process
 
@@ -107,8 +122,9 @@ dagu dry dagu/report.yaml    -- foundry=$PWD repo=$PWD
 
 CI runs `go vet`, `go test`, and pinned golangci-lint
 (`golangci/golangci-lint-action@v9`, `version: v2.16.0`) on tag builds,
-plus a lint workflow on every push and PR to `main`. A green local run is
-the expected state before any push. If a check fails because of a file
+plus a lint workflow on every push and PR to `main`; both also rebuild the
+dashboard bundle and fail if the committed `webui/dist/` is stale. A green
+local run is the expected state before any push. If a check fails because of a file
 outside your change's package, re-scope your check before suspecting the
 file.
 

@@ -23,6 +23,7 @@ directory.
 foundry/
 ├── install.sh                # curl | sh: resolve ref + binary + link CLI + dagu
 ├── cmd/foundry/              # main: thin wiring over the two command packages
+├── webui/                    # dashboard UI: Vite/React source (src/) + committed dist/
 ├── internal/
 │   ├── cli/                  # user commands (issue, implement, doctor, …)
 │   ├── dispatch/             # workflow commands (claim, gate, triage-decide, …)
@@ -43,7 +44,8 @@ foundry/
 ├── extension/index.ts        # in-session charter gate, loaded via omp --extension
 ├── templates/                # issue body template (never installed into a target)
 ├── openspec/                 # spec-driven change artifacts
-└── .github/workflows/        # lint: pinned golangci-lint on push/PR; release: vet + test + 4-platform binaries
+└── .github/workflows/        # lint: pinned golangci-lint + webui freshness on push/PR;
+                              # release: vet + test + freshness + 4-platform binaries
 ```
 
 ## Install (single command)
@@ -101,6 +103,37 @@ pinned v2.16.0 — the same version CI pins. CI gates every push and PR to
 `main` with it; tag builds also run `go vet` and `go test` before a
 release, so a green `mise run verify` locally is the expected state
 before any push.
+
+### Frontend (dashboard UI)
+
+The dashboard UI in `webui/` is a **Vite + React + TypeScript** app built
+with pnpm — CSS Modules + native CSS and Radix UI primitives, no CSS
+framework and no external requests. `mise install` provides node 22 and
+pnpm 12 (never npm/yarn). From `webui/`:
+
+```sh
+pnpm install   # one-time: install dev-only dependencies (pnpm-lock.yaml pinned)
+pnpm dev       # Vite dev server with hot reload
+pnpm lint      # oxlint — correctness findings (config: .oxlintrc.json)
+pnpm fmt       # oxfmt — write formatting (check: pnpm fmt:check)
+pnpm test      # fast jsdom suite — component + trust tests (no browser needed)
+pnpm exec playwright install chromium  # one-time: chromium for the browser suite
+pnpm test:browser  # real chromium via Vitest browser mode (headless)
+pnpm build     # emit dist/ — then COMMIT the regenerated webui/dist
+```
+
+Lint, format, and tests cover **`webui/` only** (`extension/index.ts` is
+excluded); CI runs `pnpm lint` and `pnpm fmt:check` in the frontend job
+before the build, and now also runs both test suites — `pnpm test` and
+`pnpm test:browser` — so tests gate pushes, PRs, and tag builds.
+
+`webui/dist/` is **committed** because the binary embeds it (`go:embed`),
+so `go build` and released binaries never need node. After changing
+anything under `webui/src/`, run `pnpm build` and commit the regenerated
+`webui/dist/`: CI rebuilds the bundle and fails on a stale one
+(`pnpm build && git diff --exit-code webui/dist`). Freshness is a CI/dev
+check only — `foundry doctor` just requires `webui/dist/index.html` to
+exist, so it stays green on machines without pnpm.
 
 ## Where everything lives
 
