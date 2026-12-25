@@ -1,0 +1,199 @@
+#!/bin/sh
+# allentv-foundry — CLI for the foundry software factory.
+# Resolves its own checkout (follows symlinks), so it works both from a git
+# clone (./bin/allentv-foundry) and from an installed link
+# (~/.local/bin/allentv-foundry -> ~/.local/share/foundry/bin/allentv-foundry).
+set -u
+
+self=$0
+while [ -L "$self" ]; do
+  target=$(readlink "$self")
+  case $target in
+    /*) self=$target ;;
+    *) self=$(dirname "$self")/$target ;;
+  esac
+done
+root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd)
+
+# The installer puts dagu next to this link; make it reachable even when the
+# invoking shell has not added that dir to PATH yet.
+bindir=$(dirname -- "$self")
+case ":$PATH:" in
+  *":$bindir:"*) ;;
+  *)
+    PATH="$bindir:$PATH"
+    export PATH
+    ;;
+esac
+
+usage() {
+  cat <<'EOF'
+allentv-foundry — local-first software factory (dagu + omp)
+
+Usage:
+  allentv-foundry doctor                       check prerequisites and foundry files
+  allentv-foundry issue     <repo> <title>     file an issue from foundry's template
+  allentv-foundry triage    <repo> <issue>     grade + label one issue
+  allentv-foundry implement <repo> <issue>     claim -> build -> gates -> verify -> draft PR
+  allentv-foundry review    <repo> <pr>        cold review of one pull request
+  allentv-foundry report    <repo>             in-flight queue, review backlog, worktrees
+  allentv-foundry upgrade                      update the foundry checkout
+  allentv-foundry help | version
+
+Options:
+  --dry              simulate with `dagu dry` instead of running
+  --gates FILE       gate checks conf for implement (default lookup, outside the
+                     target repo: ~/.config/foundry/<repo-basename>.conf, then
+                     ~/.config/foundry/gates.conf, then the bundled default)
+  --stop-if N        implement: refuse to start while N PRs await review (default 3)
+  --base NAME        base branch for claims (default main; sets FOUNDRY_BASE)
+
+The target repository is never modified by setup: state lives in a sibling
+<repo>-foundry/ directory; the factory only pushes branches and draft PRs.
+EOF
+}
+
+die() { printf 'allentv-foundry: %s\n' "$1" >&2; exit 1; }
+
+[ $# -gt 0 ] || { usage; exit 0; }
+cmd=$1
+shift
+
+case $cmd in
+  help | -h | --help)
+    usage
+    exit 0
+    ;;
+  version)
+    echo "foundry $(git -C "$root" describe --tags --always 2>/dev/null || echo dev)"
+    exit 0
+    ;;
+  doctor)
+    [ $# -eq 0 ] || die "doctor takes no arguments"
+    "$root/doctor.sh"
+    rc=$?
+    echo
+    echo "checkout: $root"
+    echo "config  : ${XDG_CONFIG_HOME:-$HOME/.config}/foundry/gates.conf (per-target: <repo-basename>.conf)"
+    echo "state   : <repo>-foundry/ next to each target checkout"
+    exit $rc
+    ;;
+  upgrade)
+    [ $# -eq 0 ] || die "upgrade takes no arguments"
+    git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || die "$root is not a git checkout"
+    git -C "$root" pull --ff-only || die "update failed — if pinned to a tag, re-run install.sh with FOUNDRY_REF=main"
+    echo "foundry: updated to $(git -C "$root" describe --tags --always 2>/dev/null || echo '?')"
+    exit 0
+    ;;
+  triage | implement)
+    [ $# -ge 2 ] || die "usage: allentv-foundry $cmd <repo> <issue> [options]"
+    repo=$1
+    issue=$2
+    shift 2
+    ;;
+  review)
+    [ $# -ge 2 ] || die "usage: allentv-foundry review <repo> <pr> [options]"
+    repo=$1
+    pr=$2
+    shift 2
+    ;;
+  issue)
+    [ $# -ge 2 ] || die "usage: allentv-foundry issue <repo> <title>"
+    repo=$1
+    title=$2
+    shift 2
+    ;;
+  report)
+    [ $# -ge 1 ] || die "usage: allentv-foundry report <repo> [options]"
+    repo=$1
+    shift
+    ;;
+  *)
+    usage >&2
+    die "unknown command: $cmd"
+    ;;
+esac
+
+# --- options
+dry=0
+gates=""
+stop_if=""
+base=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --dry) dry=1 ;;
+    --gates)
+      [ $# -ge 2 ] || die "--gates needs a path"
+      gates=$2
+      shift
+      ;;
+    --stop-if)
+      [ $# -ge 2 ] || die "--stop-if needs a number"
+      stop_if=$2
+      shift
+      ;;
+    --base)
+      [ $# -ge 2 ] || die "--base needs a branch name"
+      base=$2
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *) die "unknown option: $1" ;;
+  esac
+  shift
+done
+[ -n "$base" ] && export FOUNDRY_BASE="$base"
+
+# --- validate the target (read-only; nothing is written into it)
+repo=${repo%/}
+[ -d "$repo" ] || die "not a directory: $repo"
+repo=$(CDPATH= cd -- "$repo" && pwd)
+git -C "$repo" rev-parse --git-dir >/dev/null 2>&1 || die "not a git repository: $repo"
+
+command -v dagu >/dev/null 2>&1 ||
+  die "dagu not on PATH — re-run install.sh, or see https://docs.dagu.sh/getting-started/installation (do NOT install from npm: it ships an incompatible v1)"
+
+# Gates conf lives OUTSIDE the target; explicit --gates wins, then per-target
+# user config, then a shared user config, then the bundled default.
+resolve_gates() {
+  cfg="${XDG_CONFIG_HOME:-$HOME/.config}/foundry"
+  if [ -n "$gates" ]; then
+    printf '%s\n' "$gates"
+  elif [ -f "$cfg/$(basename "$repo").conf" ]; then
+    printf '%s\n' "$cfg/$(basename "$repo").conf"
+  elif [ -f "$cfg/gates.conf" ]; then
+    printf '%s\n' "$cfg/gates.conf"
+  else
+    printf '%s\n' "$root/gates.conf"
+  fi
+}
+
+mode=start
+[ "$dry" -eq 1 ] && mode=dry
+
+case $cmd in
+  triage)
+    exec dagu "$mode" "$root/dagu/triage.yaml" -- "foundry=$root" "repo=$repo" "issue=$issue"
+    ;;
+  implement)
+    g=$(resolve_gates)
+    [ -f "$g" ] || die "gates conf not found: $g (create it outside the target repo)"
+    set -- "foundry=$root" "repo=$repo" "issue=$issue" "gates=$g"
+    [ -n "$stop_if" ] && set -- "$@" "stop_if=$stop_if"
+    exec dagu "$mode" "$root/dagu/implement.yaml" -- "$@"
+    ;;
+  review)
+    exec dagu "$mode" "$root/dagu/review.yaml" -- "foundry=$root" "repo=$repo" "pr=$pr"
+    ;;
+  report)
+    exec dagu "$mode" "$root/dagu/report.yaml" -- "foundry=$root" "repo=$repo"
+    ;;
+  issue)
+    [ $# -eq 0 ] || die "issue takes no options"
+    command -v gh >/dev/null 2>&1 || die "gh not on PATH — install the GitHub CLI and run gh auth login"
+    cd "$repo" && exec gh issue create --title "$title" --body-file "$root/templates/issue-task.md"
+    ;;
+esac
