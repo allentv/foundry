@@ -1,0 +1,5 @@
+.gh-empty/
+.foundry/
+.worktrees/
+.dagu/
+*.log
