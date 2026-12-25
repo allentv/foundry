@@ -2,11 +2,14 @@
 # Handoff verdict: push the claimed branch (lease-pinned to the pre-observed
 # base) and open a DRAFT PR when the verifier approved; otherwise park the
 # issue for a human with the evidence attached. Never merges.
+# State lives outside the target: <repo>-foundry/{worktrees,jobs}.
 # env: TARGET_REPO, ISSUE, VERDICT, PROOF, REASONS
 set -u
 : "${TARGET_REPO:?}" "${ISSUE:?}" "${VERDICT:?}"
 
-wt="$TARGET_REPO/.worktrees/job-$ISSUE"
+TARGET_REPO="${TARGET_REPO%/}"
+state="$TARGET_REPO-foundry"
+wt="$state/worktrees/job-$ISSUE"
 branch="foundry/issue-$ISSUE"
 
 park() {
@@ -26,7 +29,10 @@ park() {
   echo "FOUNDRY: parked #$ISSUE (verdict=$VERDICT)"
 }
 
-cd "$wt" || exit 1
+cd "$wt" || {
+  echo "FOUNDRY: worktree $wt missing — claim #$ISSUE first."
+  exit 1
+}
 
 if [ -n "$(git status --porcelain)" ]; then
   echo "FOUNDRY: worktree not clean at handoff:"
@@ -41,7 +47,7 @@ if [ "$VERDICT" != approve ]; then
   exit 0
 fi
 
-expected=$(cat "$TARGET_REPO/.foundry/jobs/$ISSUE.base" 2>/dev/null || true)
+expected=$(cat "$state/jobs/$ISSUE.base" 2>/dev/null || true)
 if [ -z "$expected" ]; then
   VERDICT="reject: missing claim record"
   park
