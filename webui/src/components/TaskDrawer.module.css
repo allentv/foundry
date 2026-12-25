@@ -178,3 +178,83 @@
   max-height: 320px;
   overflow-y: auto;
 }
+
+.ask {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border-left: 3px solid var(--accent);
+  background: #ddf4ff;
+  color: #0550ae;
+  font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.actionBtn {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.actionBtn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.actionBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.reviewLink {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.toast[data-kind='ok'] {
+  background: #dafbe1;
+  color: #116329;
+}
+
+.toast[data-kind='error'] {
+  background: #ffebe9;
+  color: #cf222e;
+}
+
+.toastText {
+  overflow-wrap: anywhere;
+}
+
+.toastLink {
+  color: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}

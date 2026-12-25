@@ -27,6 +27,8 @@ export const fixtureBoard: Board = {
           column: 'Ready',
           parkReasons: [],
           receipt: '',
+          labels: ['factory:ready'],
+          prUrl: '',
         },
         {
           id: '#7',
@@ -35,6 +37,8 @@ export const fixtureBoard: Board = {
           column: 'Parked',
           parkReasons: ['needs a human decision'],
           receipt: 'approved 2026-12-20',
+          labels: ['factory:needs-human'],
+          prUrl: '',
         },
       ],
     },
@@ -87,6 +91,8 @@ export const hostileBoard: Board = {
           column: 'Parked',
           parkReasons: ['<img src=x onerror="window.__pwned = true">'],
           receipt: '<iframe src=evil.example>',
+          labels: ['factory:needs-human'],
+          prUrl: '',
         },
       ],
     },
@@ -95,3 +101,56 @@ export const hostileBoard: Board = {
 
 // The fixture task the drawer tests open.
 export const drawerTask: Task = fixtureBoard.tasks[1]
+
+// One child per drawer-action state: a plain ready child (no ask), the two
+// label-keyed asks, and an In-review child that offers only its PR link.
+// Kept out of fixtureBoard so the board-tier counts and empty states stay
+// pinned by the existing tests.
+export const actionsTask: Task = {
+  id: 'acme/api#10',
+  title: 'Waiting on a human',
+  column: 'Inbox',
+  progress: { done: 0, total: 4 },
+  children: [
+    {
+      id: '#22',
+      repo: 'acme/web',
+      title: 'Checkout step',
+      column: 'Ready',
+      parkReasons: [],
+      receipt: '',
+      labels: ['factory:ready'],
+      prUrl: '',
+    },
+    {
+      id: '#31',
+      repo: 'acme/api',
+      title: 'Untested reproduction',
+      column: 'Inbox',
+      parkReasons: [],
+      receipt: 'Is this still reproducible on main?',
+      labels: ['factory:needs-info'],
+      prUrl: '',
+    },
+    {
+      id: '#33',
+      repo: 'acme/api',
+      title: 'Flagged upgrade',
+      column: 'Inbox',
+      parkReasons: [],
+      receipt: 'Confirm the report or reproduce it.',
+      labels: ['factory:needs-maintainer'],
+      prUrl: '',
+    },
+    {
+      id: '#40',
+      repo: 'acme/web',
+      title: 'Review-ready change',
+      column: 'In review',
+      parkReasons: [],
+      receipt: 'draft PR open',
+      labels: ['factory:review'],
+      prUrl: 'https://github.com/acme/web/pull/40',
+    },
+  ],
+}
