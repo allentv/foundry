@@ -240,11 +240,46 @@ Kit, BMAD, custom) are irrelevant to the factory: whatever the approach,
 plans must reduce to factory tasks (issues + bindings) first, and planning
 artifacts themselves are never read.
 
-**Read-only, engine-invisible.** Nothing mutates: collectors are restricted
-to read commands of `gh` and `git` — no label edits, no comments, no PR
-operations. The board and its JSON carry no workflow-engine vocabulary
-anywhere: no engine names, run ids, step names, or log paths — factory
-vocabulary only, rendered from git and GitHub alone.
+**Read-only, engine-invisible.** The board's own reads mutate nothing:
+collectors are restricted to read commands of `gh` and `git` — no label
+edits, no comments, no PR operations. The one carve-out is the pair of
+action endpoints below. The board and its JSON carry no workflow-engine
+vocabulary anywhere: no engine names, run ids, step names, or log paths —
+factory vocabulary only, rendered from git and GitHub alone.
+
+### Actions
+
+Each child row in the drawer offers two verbs, each behind an inline
+confirm step (the row swaps to confirm/cancel; cancel fires nothing):
+
+- **Requeue** — restarts `implement` for that child.
+- **Retriage** — re-runs `triage` for that child.
+
+The dashboard server spawns the `allentv-foundry` CLI itself, detached —
+`POST /api/board/actions/requeue` and `POST /api/board/actions/retriage` —
+and never runs a mutating `gh`/`git` command, so every mutation keeps
+flowing through the CLI's gates, leases, and back-pressure. Refusals come
+back synchronously as a toast with the reason: a requeue at or above the
+review backlog refuses with the backlog size and a link to the review
+list, and an unconfigured target refuses likewise — nothing spawns on a
+refusal.
+
+**Ask-first drawer.** Parked, `factory:needs-info`, and
+`factory:needs-maintainer` children lead with a plain-language ask — what
+the factory needs from you and which verb resumes it — with the raw
+evidence directly below. `In review` children offer a link to the
+review work instead of a restart.
+
+**Accepted trust model: loopback only, no authentication.** The
+dashboard binds `127.0.0.1` and applies no authentication whatsoever:
+any process on the machine — including a webpage open in your browser —
+can invoke the action endpoints. This is a deliberate tradeoff for the
+single-user-machine assumption, recorded rather than hidden; the cheap
+future mitigation, if it ever bothers you, is an Origin allowlist.
+
+Outcomes appear through the existing ≥5 s poll once the pipeline writes
+GitHub state — no job table, no push channel. No action merges or
+approves: humans still merge, always.
 
 ## Tuning
 

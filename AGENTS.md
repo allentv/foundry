@@ -30,11 +30,23 @@ never writes into a target checkout, draft PRs only — humans merge.
   `internal/board`'s label/branch constants table and
   `internal/dispatch`'s hardcoded label/branch strings are one vocabulary —
   they move together (tests pin them).
+- **The board's two verbs spawn the CLI, nothing else.** `requeue`
+  (restart `implement`) and `retriage` (re-run `triage`) exist only as
+  `POST /api/board/actions/{requeue,retriage}`; the server spawns the CLI
+  detached and never runs a mutating `gh`/`git` command itself.
+  Refusals are deterministic and synchronous (400/404/409) before any
+  spawn, drawer controls require inline confirmation, and outcomes
+  surface through the board's existing ≥5 s poll.
 - **No direct `os/exec` in command packages.** All process execution goes
   through `internal/execx` (`ExecInherit`/`Capture`) — that seam is what
   makes the tests cheap. Tests swap it; production uses the default.
 - **`internal/cli/base.go`, `internal/execx/`, `cmd/foundry/`** are shared
   surface: change them only when the change is *about* them, and say so.
+- Recorded for `add-board-actions`: `internal/execx` now also provides
+  `Start` (detached spawn) — the shared-surface addition of
+  add-board-actions; `internal/board` gained the two action endpoints
+  `POST /api/board/actions/{requeue,retriage}` (the enumerated
+  spawn-through-CLI carve-out of the board's read-only guarantee).
 - **Messages and exit codes are contract.** `FOUNDRY_GATE:` verdicts,
   `FOUNDRY:`/`FOUNDRY_TRIAGE:`/`FOUNDRY_REVIEW:` lines, `allentv-foundry:`
   errors, and exit codes (gate: 0/1/2) are pinned by specs and tests —
