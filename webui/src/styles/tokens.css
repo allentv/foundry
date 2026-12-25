@@ -23,5 +23,10 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 14px/1.45 -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  font:
+    14px/1.45 -apple-system,
+    'Segoe UI',
+    Helvetica,
+    Arial,
+    sans-serif;
 }

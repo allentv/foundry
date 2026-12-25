@@ -25,7 +25,10 @@ it('polls on a named interval of at least 5000 ms', () => {
   // A refresh that never settles keeps the in-flight guard engaged, so the
   // interval registration is what we assert here.
   vi.useFakeTimers()
-  vi.stubGlobal('fetch', vi.fn(() => Promise.withResolvers<Response>().promise))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.withResolvers<Response>().promise),
+  )
   const setIntervalSpy = vi.spyOn(window, 'setInterval')
   render(<App />)
 

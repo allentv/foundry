@@ -38,7 +38,9 @@ export default function App() {
       } catch {
         // Failures keep the last data on screen; only the status line changes.
         setStatus({
-          message: haveData.current ? 'Refresh failed — showing last data' : 'Unable to load the board',
+          message: haveData.current
+            ? 'Refresh failed — showing last data'
+            : 'Unable to load the board',
           isError: true,
         })
       } finally {
