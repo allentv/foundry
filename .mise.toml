@@ -48,15 +48,35 @@ run = [
 ]
 
 [tasks.check-pins]
-description = "Assert .mise.toml pins match .github/workflows lint pins and install.sh DAGU_VERSION; non-zero on any mismatch or missing pattern"
+description = "Assert .mise.toml pins match .github/workflows lint pins, install.sh DAGU_VERSION, and the sandbox/Dockerfile ARG pairs; non-zero on any mismatch or missing pattern"
 run = '''
 fail=0
 err() { printf 'check-pins: FAIL: %s\n' "$*" >&2; fail=1; }
+df_pair() {
+  # $1 = .mise.toml pin (empty: already flagged above), $2 = pin name, $3 = Dockerfile ARG
+  [ -n "$1" ] || return 0
+  arg=$(sed -n "s/^ARG $3=\([^[:space:]]*\).*/\1/p" sandbox/Dockerfile | head -n1)
+  if [ -z "$arg" ]; then
+    err "sandbox/Dockerfile: no ARG $3 found"
+  elif [ "$arg" != "$1" ]; then
+    err "sandbox/Dockerfile ARG $3 '$arg' != .mise.toml $2 '$1'"
+  else
+    printf 'check-pins: sandbox/Dockerfile %s %s == .mise.toml\n' "$3" "$arg"
+  fi
+}
 
 mise_gcl=$(sed -n 's/^golangci-lint[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' .mise.toml | head -n1)
 mise_dagu=$(sed -n 's/^dagu[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' .mise.toml | head -n1)
+mise_go=$(sed -n 's/^go[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' .mise.toml | head -n1)
+mise_node=$(sed -n 's/^node[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' .mise.toml | head -n1)
+mise_pnpm=$(sed -n 's/^pnpm[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' .mise.toml | head -n1)
+mise_rg=$(sed -n 's/^ripgrep[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' .mise.toml | head -n1)
 [ -n "$mise_gcl" ] || err ".mise.toml: no golangci-lint pin found in [tools]"
 [ -n "$mise_dagu" ] || err ".mise.toml: no dagu pin found in [tools]"
+[ -n "$mise_go" ] || err ".mise.toml: no go pin found in [tools]"
+[ -n "$mise_node" ] || err ".mise.toml: no node pin found in [tools]"
+[ -n "$mise_pnpm" ] || err ".mise.toml: no pnpm pin found in [tools]"
+[ -n "$mise_rg" ] || err ".mise.toml: no ripgrep pin found in [tools]"
 
 for wf in .github/workflows/lint.yml .github/workflows/release.yml; do
   if [ ! -f "$wf" ]; then
@@ -86,8 +106,27 @@ else
   fi
 fi
 
+if [ ! -f sandbox/Dockerfile ]; then
+  err "sandbox/Dockerfile: not found"
+else
+  df_pair "$mise_go" go GO_VERSION
+  df_pair "$mise_node" node NODE_VERSION
+  df_pair "$mise_pnpm" pnpm PNPM_VERSION
+  df_pair "$mise_rg" ripgrep RIPGREP_VERSION
+  df_pair "$mise_gcl" golangci-lint GOLANGCI_LINT_VERSION
+  df_pair "$mise_dagu" dagu DAGU_VERSION
+fi
+
 if [ "$fail" -eq 0 ]; then
   echo "check-pins: OK"
 fi
 exit "$fail"
 '''
+
+[tasks.sandbox-build]
+description = "build the e2e sandbox image (docker; see sandbox/README.md)"
+run = "docker build -f sandbox/Dockerfile -t foundry-sandbox ."
+
+[tasks.sandbox]
+description = "run the credential-free offline sandbox suite in the image (--network=none, zero credentials asserted by the runner)"
+run = "docker run --rm --network=none --user \"$(id -u):$(id -g)\" -e HOME=/tmp -v \"$PWD:/foundry\" -w /foundry foundry-sandbox ./sandbox/run.sh"
