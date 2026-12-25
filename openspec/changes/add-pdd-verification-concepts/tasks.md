@@ -40,10 +40,10 @@
 
 ## 4. Integration
 
-- [ ] 4.1 Run `gofmt -l .`, `go vet ./...`, `go test ./...`, `dagu dry` ×4,
+- [x] 4.1 Run `gofmt -l .`, `go vet ./...`, `go test ./...`, `dagu dry` ×4,
       and `./bin/foundry doctor` after a fresh build — verify all green with
       no skips and doctor showing the new register line
-- [ ] 4.2 Commit in logical groups (trust register / rubric+schema /
+- [x] 4.2 Commit in logical groups (trust register / rubric+schema /
       dispatcher / docs) and push — verify `git log` groups match and
       `origin/main` equals `HEAD`
 
