@@ -4,8 +4,9 @@
 
 The factory board UI shipped by `add-factory-board` is a single vanilla
 `webui/index.html` — the right call for a six-column read-only board, but the
-maintainer has pinned **React + TypeScript + pnpm + Vite + Tailwind CSS v4 +
-Shadcn/ui** as the stack for all future board UI work (recorded in
+maintainer has pinned **React + TypeScript + pnpm + Vite + CSS Modules +
+native CSS + Radix UI primitives** as the stack for all future board UI work
+(Tailwind CSS v4 and Shadcn/ui were considered and dropped — recorded in
 `add-factory-board` design decision #5), and card actions (`board-actions`)
 plus richer disclosure will outgrow hand-rolled DOM. Migrating while the UI is
 still one page is the cheapest moment to do it.
@@ -14,8 +15,8 @@ still one page is the cheapest moment to do it.
 
 - Replace the vanilla bundle with a Vite-built **React + TypeScript** app
   living in `webui/` (`src/`, `package.json`, `pnpm-lock.yaml`, `vite.config.ts`),
-  styled with **Tailwind CSS v4** (Vite plugin) and **Shadcn/ui** components
-  (source-generated, no runtime registry).
+  styled with **CSS Modules + native CSS** and built on headless **Radix
+  UI** primitives (dependencies, not generated source).
 - Build output goes to `webui/dist/` and is **committed**; `go:embed` serves
   `webui/dist/index.html` (one binary still ships the UI — the binding
   constraint from `add-factory-board` decision #5).
@@ -58,4 +59,4 @@ still one page is the cheapest moment to do it.
   `/api/board` schema, `dashboard` command, `go.mod` (still zero new Go
   dependencies).
 - **Dependencies added**: frontend-only, dev-time (pnpm): vite, react,
-  typescript, tailwindcss v4 + `@tailwindcss/vite`, shadcn/ui. None ship.
+  typescript, @radix-ui/* primitives. None ship.

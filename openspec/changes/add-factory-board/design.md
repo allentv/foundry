@@ -68,8 +68,8 @@ motivation; `specs/factory-board/` is the contract.
    no npm in the release pipeline; one binary ships the UI. *Rejected:*
    SPA toolchain (build complexity), pure server-rendered (drawer needs JS
    anyway). *Update (maintainer):* future board changes use the pinned
-   stack **React + TypeScript + pnpm + Vite + Tailwind CSS v4 +
-   Shadcn/ui**, with the built output embedded in the Go binary
+   stack **React + TypeScript + pnpm + Vite + CSS Modules + native CSS +
+   Radix UI primitives**, with the built output embedded in the Go binary
    (`//go:embed` over committed or CI-built `webui/dist/`) — the binding
    constraint is "one binary ships the UI". Dev-time tooling (pnpm, Vite)
    lives in `webui/` and never ships; CI must verify `dist/` freshness

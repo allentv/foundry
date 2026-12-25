@@ -5,8 +5,9 @@
 `add-factory-board` shipped the dashboard as a single vanilla
 `webui/index.html` embedded via `go:embed` — deliberately, as decision #5
 rejected a SPA toolchain for the initial read-only board. The maintainer has
-since pinned the future stack (React + TypeScript + pnpm + Vite + Tailwind
-CSS v4 + Shadcn/ui) and clarified the real constraint: *the built output must
+since pinned the future stack (React + TypeScript + pnpm + Vite + CSS
+Modules + native CSS + Radix UI primitives — Tailwind and Shadcn/ui were
+considered and dropped) and clarified the real constraint: *the built output must
 land in the Go binary* — not "no framework ever". The server contract
 (`/api/board`, six columns, drawer payload) is stable and untouched by this
 change. Constraints that hold regardless: zero new Go dependencies, no
@@ -19,7 +20,8 @@ motivation; `specs/factory-board/` is the contract.
 **Goals:**
 
 - Same board behavior (columns, cards, chips, drawer, cadence, trust rules)
-  rebuilt in React + TypeScript + Tailwind v4 + Shadcn/ui, built by Vite
+  rebuilt in React + TypeScript with CSS Modules + native CSS and Radix UI
+  primitives, built by Vite
   through pnpm.
 - One binary still ships the UI: `go:embed` consumes committed
   `webui/dist/`; `go build` works on machines with no node/pnpm.
@@ -52,10 +54,16 @@ motivation; `specs/factory-board/` is the contract.
    vanilla single-file serving path dies with the vanilla file — no shim.
 3. **Vite `base: './'`** so the page resolves its assets relative to `/`
    under any port — everything same-origin on `127.0.0.1`.
-4. **Tailwind v4 via `@tailwindcss/vite`, Shadcn/ui components as source.**
-   Components are generated into `webui/src/components/` and owned like any
-   other source; no runtime registry, no network beyond the pnpm install.
-   Lockfile committed; node ≥ 20 declared in `package.json` `engines`.
+4. **CSS Modules + native CSS for styling; Radix UI primitives for
+   behavior.** Styling is co-located `*.module.css` per component using
+   native CSS (custom properties for tokens, no CSS framework, no
+   `@tailwindcss/vite`); interactive behavior (dialog/drawer focus trap,
+   keyboard handling, overlays) comes from headless Radix primitives — the
+   layer Shadcn/ui would have wrapped — owned as normal dependencies with
+   no styling opinions of their own. Rejected: keeping Shadcn/ui (it ships
+   Tailwind class strings, so it cannot exist without Tailwind); tailwind
+   itself (maintainer chose native CSS). Lockfile committed; node ≥ 20
+   declared in `package.json` `engines`.
 5. **React's automatic output encoding is the text-safety mechanism**;
    `dangerouslySetInnerHTML` is banned repo-wide for board content by a grep
    test (the spec's "markup never executes" scenario). Untrusted fields are
@@ -73,7 +81,7 @@ motivation; `specs/factory-board/` is the contract.
 
 - [dist merge conflicts on hot UI edits] → rare and mechanical: re-run
   `pnpm build`; the freshness check tells contributors exactly that.
-- [Toolchain churn (Tailwind v4 / Shadcn / Vite majors)] → lockfile pins
+- [Toolchain churn (Radix / Vite majors)] → lockfile pins
   the working set; upgrades are their own deliberate PRs.
 - [Bundle grows vs vanilla (~single file → JS chunk)] → gzipped React shell
   is small and localhost-served; acceptable for a local dashboard. No CDN,
@@ -86,7 +94,7 @@ motivation; `specs/factory-board/` is the contract.
 
 ## Migration Plan
 
-1. Scaffold the pnpm/Vite/Tailwind/Shadcn project in `webui/` beside the
+1. Scaffold the pnpm/Vite project (CSS Modules, Radix) in `webui/` beside the
    vanilla file (both coexist; the server still embeds vanilla).
 2. Port the UI to React against `/api/board` fixtures; parity tests.
 3. Flip the embed to `dist/`, delete the vanilla `index.html`, adjust the

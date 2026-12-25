@@ -4,8 +4,8 @@
 
 - [ ] 1.1 Init the pnpm project in `webui/` (`package.json` with node
       `engines`, `pnpm-lock.yaml` committed, `tsconfig.json`, Vite config
-      with `base: './'`, Tailwind CSS v4 via `@tailwindcss/vite`, Shadcn/ui
-      initialized) — verify `pnpm install && pnpm build` produces
+      with `base: './'`, CSS Modules enabled, Radix UI primitives added,
+      no CSS framework) — verify `pnpm install && pnpm build` produces
       `webui/dist/index.html` + hashed assets while the vanilla
       `webui/index.html` still serves untouched (`go build` + existing tests
       green)
