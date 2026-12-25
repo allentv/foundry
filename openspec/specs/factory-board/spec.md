@@ -1,0 +1,166 @@
+# factory-board Specification
+
+## Purpose
+
+Gives the maintainer one read-only kanban of factory **tasks** — the unit of
+feature work, possibly spanning repos — showing how far along everything is,
+derived from factory GitHub state only, with no external project-management
+coupling and no engine vocabulary anywhere.
+
+## Requirements
+
+### Requirement: Task identity from factory GitHub state
+
+A task SHALL be either (a) a factory-tracked issue whose body binds child
+issues via `owner/repo#N` references, or (b) implicitly, any
+factory-labeled issue that no task binds — a task of one. Nothing outside
+the configured targets' GitHub state is read; no external
+project-management system is consulted.
+
+#### Scenario: Multi-repo feature collapses to one card
+
+- **WHEN** issue `acme/api#10` (labeled `factory`) carries a body
+  referencing `acme/web#22`, and both issues carry factory labels
+- **THEN** the board shows one task card binding both, and `acme/web#22`
+  does not appear as its own card
+
+#### Scenario: Lone factory issue is a task of one
+
+- **WHEN** a factory-labeled issue is referenced by no task body
+- **THEN** it appears as its own task card
+
+### Requirement: Bindings restricted to configured factory targets
+
+A child SHALL be recognized only when its `owner/repo#N` reference names a
+configured target AND the bound issue carries a factory label; references to
+unknown repos or non-factory issues MUST bind nothing.
+
+#### Scenario: External references are ignored
+
+- **WHEN** a task body references `other/repo#5` outside the configured
+  targets, or a factory issue references a non-factory issue
+- **THEN** those references bind nothing and the non-factory issue never
+  becomes a card
+
+### Requirement: Child columns derive from state with fixed precedence
+
+Each bound child issue SHALL be placed in exactly one column by this ordered
+rule: `Done` (linked PR merged), `Parked` (label `factory:needs-human`),
+`In review` (open PR labeled `factory:review`), `In progress` (branch
+`foundry/issue-<n>` without an open review PR), `Ready` (label
+`factory:ready`, no branch), else `Inbox`.
+
+#### Scenario: Parked beats review labels
+
+- **WHEN** a child carries both `factory:review` activity and
+  `factory:needs-human`
+- **THEN** it sits in `Parked`
+
+#### Scenario: Claimed but not yet pushed
+
+- **WHEN** branch `foundry/issue-42` exists and no open review PR does
+- **THEN** the child sits in `In progress` even though `factory:ready` is
+  also present
+
+### Requirement: Task column is the weakest child, with parked override
+
+A task's column SHALL be its least-advanced child under the blocking order
+`Parked` < `Inbox` < `Ready` < `In progress` < `In review` < `Done`; a task
+is `Done` only when every child is `Done`. The `Done` column is capped at
+the 20 most recently completed tasks; branches matching
+`foundry/issue-<n>` with no open issue are ignored rather than misfiled.
+
+#### Scenario: One repo lags the feature
+
+- **WHEN** a two-repo task has children `[Done, In progress]`
+- **THEN** the task card sits in `In progress`
+
+#### Scenario: A parked child surfaces the whole feature
+
+- **WHEN** any child of a task sits in `Parked`
+- **THEN** the task card sits in `Parked`
+
+#### Scenario: Fully merged feature
+
+- **WHEN** every child of the task has a merged PR
+- **THEN** the task card sits in `Done` and counts toward the cap of 20
+
+### Requirement: Cards carry progress at a glance
+
+Every task card SHALL show its progress chip — children in `Done` over
+total children (`k/m`) — alongside its title; multi-repo tasks present as
+one card, never as fragments scattered across columns.
+
+#### Scenario: Progress chip
+
+- **WHEN** a task has three children, one merged
+- **THEN** its card shows `1/3` on the board
+
+### Requirement: Engine-invisible presentation
+
+The board MUST NOT read engine state, and MUST NOT display engine names,
+run identifiers, step names, or log paths anywhere — board or drawer. All
+presentation vocabulary is factory vocabulary.
+
+#### Scenario: Engine not running
+
+- **WHEN** the dashboard is served while no workflow engine process exists
+- **THEN** every column, card, and progress chip renders correctly from
+  git and GitHub alone
+
+#### Scenario: No engine identifiers leak
+
+- **WHEN** the rendered board HTML and its JSON API are inspected
+- **THEN** they contain no engine product name, run id, step name, or log
+  file path
+
+### Requirement: Progressive disclosure tiers
+
+The board tier SHALL show only, per card: task identity, title, progress
+chip, and the column. Issue bodies, comments, receipts, proofs, and gate
+output MUST NOT appear on the board tier; the per-card drawer shows the
+task's children with their individual columns, park reasons, and receipts —
+fetched on demand from GitHub.
+
+#### Scenario: Board stays high level
+
+- **WHEN** a task spans two repos with long bodies and park comments
+- **THEN** the board card shows only identity, title, progress chip, and
+  column
+
+#### Scenario: Drawer breaks the task down
+
+- **WHEN** the maintainer opens a task card
+- **THEN** the drawer lists each bound child with its own column and, where
+  parked, its latest park reasons
+
+### Requirement: Read-only guarantee
+
+The dashboard and its collectors MUST perform no mutations: no label edits,
+no comments, no PR operations, no workflow starts, no HTTP endpoint that
+mutates. Collector invocations are restricted to read commands of `gh` and
+`git`.
+
+#### Scenario: Read-only enforced by test
+
+- **WHEN** the collector suite runs with a recording runner
+- **THEN** every captured `gh` invocation uses a read subcommand (`list`,
+  `view`, `api` with GET) and every `git` invocation is read-only
+
+### Requirement: Localhost dashboard command with explicit targets
+
+`allentv-foundry dashboard [<repo>…]` SHALL bind `127.0.0.1` on a
+configurable port (default 7417) and print the URL. With no repo arguments
+it SHALL print usage and exit non-zero; a repo argument that is not a git
+checkout fails fast in the existing `allentv-foundry:` guard style.
+
+#### Scenario: Start the board
+
+- **WHEN** `dashboard /src/api /src/web` runs
+- **THEN** it prints `http://127.0.0.1:7417` and serves one board whose
+  cards aggregate tasks across both targets
+
+#### Scenario: No targets given
+
+- **WHEN** `dashboard` runs with no repo arguments
+- **THEN** it prints usage and exits non-zero without binding a port
