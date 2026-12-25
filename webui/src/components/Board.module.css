@@ -1,0 +1,84 @@
+.board {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px 20px 24px;
+  overflow-x: auto;
+}
+
+.column {
+  flex: 1 1 0;
+  min-width: 200px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
+}
+
+.columnHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.columnName {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.column[data-column='Parked'] .columnName {
+  color: #7d4e00;
+}
+
+.column[data-column='Inbox'] .columnName {
+  color: #424a53;
+}
+
+.column[data-column='Ready'] .columnName {
+  color: #0550ae;
+}
+
+.column[data-column='In progress'] .columnName {
+  color: #8250df;
+}
+
+.column[data-column='In review'] .columnName {
+  color: #0a6c74;
+}
+
+.column[data-column='Done'] .columnName {
+  color: #116329;
+}
+
+.columnCount {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #eaeef2;
+  color: #424a53;
+  font-size: 12px;
+  text-align: center;
+}
+
+.columnList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.empty {
+  margin: 4px 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .column {
+    flex: 0 0 240px;
+  }
+}

@@ -1,0 +1,27 @@
+/* Native-CSS design tokens shared by every component's CSS module. */
+:root {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --ink: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --accent: #0969da;
+  --card-shadow: 0 1px 2px rgba(31, 35, 40, 0.08);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.45 -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+}

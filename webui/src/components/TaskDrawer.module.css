@@ -1,0 +1,180 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(31, 35, 40, 0.35);
+  z-index: 20;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(460px, 92vw);
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 24px rgba(31, 35, 40, 0.12);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.id {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.close:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+
+.body {
+  padding: 12px 16px 20px;
+  overflow-y: auto;
+}
+
+.empty {
+  margin: 4px 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.children {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.child {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.childHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.childId {
+  font-size: 12px;
+}
+
+.childRepo {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.badge {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #eaeef2;
+  color: #424a53;
+  white-space: nowrap;
+}
+
+.badge[data-column='Parked'] {
+  background: #fff8c5;
+  color: #7d4e00;
+}
+
+.badge[data-column='Inbox'] {
+  background: #eaeef2;
+  color: #424a53;
+}
+
+.badge[data-column='Ready'] {
+  background: #ddf4ff;
+  color: #0550ae;
+}
+
+.badge[data-column='In progress'] {
+  background: #fbefff;
+  color: #8250df;
+}
+
+.badge[data-column='In review'] {
+  background: #e6f6f4;
+  color: #0a6c74;
+}
+
+.badge[data-column='Done'] {
+  background: #dafbe1;
+  color: #116329;
+}
+
+.park {
+  margin-top: 8px;
+}
+
+.parkTitle {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: #7d4e00;
+}
+
+.park ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.park li {
+  font-size: 13px;
+}
+
+.receipt {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #f6f8fa;
+  font: 12px/1.45 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow-y: auto;
+}

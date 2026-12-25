@@ -1,0 +1,97 @@
+import type { Board, Task } from '../types'
+
+// Fixture matching the pinned /api/board wire contract: six columns in
+// display order, tasks across columns (In review left empty for the empty
+// state), hostile untrusted titles for the rendering-trust tests, and
+// drawer children whose fields must never leak onto a card.
+export const fixtureBoard: Board = {
+  columns: ['Parked', 'Inbox', 'Ready', 'In progress', 'In review', 'Done'],
+  tasks: [
+    {
+      id: 'acme/api#7',
+      title: 'Waiting on a human',
+      column: 'Parked',
+      progress: { done: 0, total: 1 },
+      children: [],
+    },
+    {
+      id: 'acme/api#10',
+      title: 'Ship <script>alert(1)</script> checkout',
+      column: 'Inbox',
+      progress: { done: 0, total: 2 },
+      children: [
+        {
+          id: '#22',
+          repo: 'acme/web',
+          title: 'Checkout step',
+          column: 'Ready',
+          parkReasons: [],
+          receipt: '',
+        },
+        {
+          id: '#7',
+          repo: 'acme/api',
+          title: 'Human gate',
+          column: 'Parked',
+          parkReasons: ['needs a human decision'],
+          receipt: 'approved 2026-12-20',
+        },
+      ],
+    },
+    {
+      id: 'acme/api#11',
+      title: 'Triage the new issue',
+      column: 'Inbox',
+      progress: { done: 0, total: 1 },
+      children: [],
+    },
+    {
+      id: 'acme/web#1',
+      title: 'Draft the API spec',
+      column: 'Ready',
+      progress: { done: 0, total: 1 },
+      children: [],
+    },
+    {
+      id: 'acme/web#2',
+      title: 'Wire the router',
+      column: 'In progress',
+      progress: { done: 1, total: 3 },
+      children: [],
+    },
+    {
+      id: 'acme/api#3',
+      title: 'Merged feature',
+      column: 'Done',
+      progress: { done: 1, total: 1 },
+      children: [],
+    },
+  ],
+}
+
+// Hostile board: titles and drawer fields carry markup and attribute
+// payloads that must render as inert text.
+export const hostileBoard: Board = {
+  columns: ['Parked', 'Inbox', 'Ready', 'In progress', 'In review', 'Done'],
+  tasks: [
+    {
+      id: 'evil/repo#1',
+      title: '<script>window.__pwned = true</script>',
+      column: 'Inbox',
+      progress: { done: 0, total: 1 },
+      children: [
+        {
+          id: '#9',
+          repo: 'evil/repo',
+          title: 'Risky child',
+          column: 'Parked',
+          parkReasons: ['<img src=x onerror="window.__pwned = true">'],
+          receipt: '<iframe src=evil.example>',
+        },
+      ],
+    },
+  ],
+}
+
+// The fixture task the drawer tests open.
+export const drawerTask: Task = fixtureBoard.tasks[1]

@@ -1,8 +1,10 @@
 package board
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -226,8 +228,13 @@ func TestAPIBoardCollectorError(t *testing.T) {
 	}
 }
 
-// TestIndexServesEmbeddedUI: / and /index.html serve webui.IndexHTML.
+// TestIndexServesEmbeddedUI: / and /index.html serve the embedded
+// dist/index.html with an HTML content type.
 func TestIndexServesEmbeddedUI(t *testing.T) {
+	want, err := fs.ReadFile(webui.Dist, "dist/index.html")
+	if err != nil {
+		t.Fatalf("embedded dist/index.html: %v", err)
+	}
 	s := newServer(nil, nil)
 	for _, path := range []string{"/", "/index.html"} {
 		rr := httptest.NewRecorder()
@@ -238,10 +245,59 @@ func TestIndexServesEmbeddedUI(t *testing.T) {
 		if ct := rr.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
 			t.Errorf("GET %s Content-Type = %q", path, ct)
 		}
-		if !reflect.DeepEqual(rr.Body.Bytes(), webui.IndexHTML) {
-			t.Errorf("GET %s body != embedded IndexHTML", path)
+		if !bytes.Equal(rr.Body.Bytes(), want) {
+			t.Errorf("GET %s body != embedded dist/index.html", path)
 		}
 	}
+}
+
+// TestEmittedAssetServesNonHTMLType: an emitted hashed asset from the
+// committed dist tree resolves 200 with its own content type, not HTML.
+func TestEmittedAssetServesNonHTMLType(t *testing.T) {
+	entries, err := fs.ReadDir(webui.Dist, "dist/assets")
+	if err != nil {
+		t.Fatalf("embedded dist/assets: %v", err)
+	}
+	var name string
+	for _, e := range entries {
+		if strings.HasSuffix(e.Name(), ".js") {
+			name = e.Name()
+			break
+		}
+	}
+	if name == "" {
+		t.Fatal("no emitted .js asset in dist/assets; run pnpm build and commit webui/dist")
+	}
+	if !strings.Contains(name, "-") {
+		t.Errorf("asset %q is not hash-named", name)
+	}
+
+	s := newServer(nil, nil)
+	rr := httptest.NewRecorder()
+	s.handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/assets/"+name, nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /assets/%s status = %d, want 200", name, rr.Code)
+	}
+	ct := rr.Header().Get("Content-Type")
+	if strings.HasPrefix(ct, "text/html") {
+		t.Errorf("asset Content-Type = %q, want a non-HTML type", ct)
+	}
+	if !strings.HasPrefix(ct, "text/javascript") {
+		t.Errorf("asset Content-Type = %q, want text/javascript", ct)
+	}
+	if !bytes.Equal(rr.Body.Bytes(), mustReadAsset(t, name)) {
+		t.Errorf("asset body != embedded file")
+	}
+}
+
+// mustReadAsset reads an embedded dist/assets file for body comparison.
+func mustReadAsset(t *testing.T, name string) []byte {
+	t.Helper()
+	body, err := fs.ReadFile(webui.Dist, "dist/assets/"+name)
+	if err != nil {
+		t.Fatalf("embedded asset %s: %v", name, err)
+	}
+	return body
 }
 
 // TestUnknownRouteIs404: no route beyond the two pinned ones.

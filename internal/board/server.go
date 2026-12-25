@@ -2,9 +2,12 @@ package board
 
 import (
 	"encoding/json"
+	"io/fs"
 	"net/http"
+	"path"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/allentv/foundry/webui"
 )
@@ -15,9 +18,9 @@ import (
 type CollectFunc func(targets []Target) ([]TargetState, error)
 
 // server serves the board's two routes: the JSON projection at /api/board
-// and the embedded UI at / (and /index.html), 404 elsewhere. It holds no
-// engine state, exposes no mutating endpoint, and reaches GitHub/git only
-// through the collectors' read-only allowlist.
+// and the embedded UI (dist bundle) at / plus its asset paths, 404
+// elsewhere. It holds no engine state, exposes no mutating endpoint, and
+// reaches GitHub/git only through the collectors' read-only allowlist.
 type server struct {
 	targets []Target
 	collect CollectFunc
@@ -85,15 +88,44 @@ func (s *server) handleBoard(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// handleIndex serves the embedded single-page UI at / and /index.html;
-// every other path falls through to a 404 (no other routes are required).
+// bundleTypes maps the extensions the Vite build emits to the content
+// types they are served with; anything else is an unknown route (404) or
+// falls through as an opaque download.
+var bundleTypes = map[string]string{
+	".html":  "text/html; charset=utf-8",
+	".js":    "text/javascript; charset=utf-8",
+	".css":   "text/css; charset=utf-8",
+	".json":  "application/json; charset=utf-8",
+	".map":   "application/json; charset=utf-8",
+	".svg":   "image/svg+xml",
+	".png":   "image/png",
+	".jpg":   "image/jpeg",
+	".ico":   "image/x-icon",
+	".woff":  "font/woff",
+	".woff2": "font/woff2",
+}
+
+// handleIndex serves the embedded dist bundle: index.html at / and
+// /index.html, the emitted asset files under their own paths, and 404 on
+// every path the bundle does not contain (no other routes exist).
 func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" && r.URL.Path != "/index.html" {
+	name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+	if name == "" || name == "index.html" {
+		name = "dist/index.html"
+	} else {
+		name = "dist/" + name
+	}
+	body, err := fs.ReadFile(webui.Dist, name)
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = w.Write(webui.IndexHTML)
+	ct, ok := bundleTypes[path.Ext(name)]
+	if !ok {
+		ct = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", ct)
+	_, _ = w.Write(body)
 }
 
 // buildBoard projects collected state into the wire payload: columns from
