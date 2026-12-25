@@ -315,10 +315,14 @@ target, always.
   binary** when missing (v2.31.1, never npm — npm ships an incompatible v1),
   then runs `allentv-foundry doctor` and reports what still needs fixing.
 - **`.github/workflows/release.yml`** runs on `v*` tags: a `verify` job
-  (`go vet ./...`, `go test ./...`) gates a `build` matrix producing
-  `CGO_ENABLED=0` tarballs for linux/darwin × amd64/arm64, then a `release`
-  job creates the GitHub release with those assets — the same assets
-  `install.sh` fetches for tagged refs.
+  (`go vet ./...`, `go test ./...`, pinned golangci-lint) gates a `build`
+  matrix producing `CGO_ENABLED=0` tarballs for linux/darwin ×
+  amd64/arm64, then a `release` job creates the GitHub release with those
+  assets — the same assets `install.sh` fetches for tagged refs.
+- **`.github/workflows/lint.yml`** runs the same pinned golangci-lint on
+  every push and PR to `main`; `.golangci.yml` (v2, default linter set)
+  is the shared config, and `.mise.toml`'s `check-pins` task asserts the
+  mise, CI, and `install.sh` version pins agree.
 - **`allentv-foundry upgrade`** refreshes an installed checkout (source
   installs rebuild); developers skip the install entirely
   (`go build -o bin/foundry ./cmd/foundry`).
