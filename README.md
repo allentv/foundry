@@ -82,9 +82,9 @@ Developers: clone the repo, `go build -o bin/foundry ./cmd/foundry`, then run
 upgrade` refreshes an installed checkout (source installs rebuild).
 
 Tooling is pinned in `.mise.toml`: `mise install` provisions go 1.26,
-golangci-lint 2.16.0, dagu 2.31.1, node 22, and pnpm 12 at exactly those
-versions. Each task is a thin exec of a raw command documented in
-`AGENTS.md`, so nothing here requires mise.
+golangci-lint 2.16.0, dagu 2.31.1, node 22, pnpm 12, and ripgrep 16.0.0 at
+exactly those versions. Each task is a thin exec of a raw command documented
+in `AGENTS.md`, so nothing here requires mise.
 
 | Task | Runs |
 | --- | --- |

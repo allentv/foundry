@@ -92,9 +92,9 @@ never writes into a target checkout, draft PRs only — humans merge.
 ## Verify before you claim done
 
 Project tools come from `.mise.toml`: `mise install` pins go 1.26,
-golangci-lint 2.16.0, dagu 2.31.1, node 22, and pnpm 12. With mise on
-the machine, one command is the whole gate — fmt → vet → test → lint,
-failing fast:
+golangci-lint 2.16.0, dagu 2.31.1, node 22, pnpm 12, and ripgrep 16.0.0.
+With mise on the machine, one command is the whole gate — fmt → vet → test
+→ lint, failing fast:
 
 ```sh
 mise run verify

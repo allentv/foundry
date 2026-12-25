@@ -8,6 +8,7 @@ golangci-lint = "2.16.0" # must equal the `version:` pin in .github/workflows (s
 dagu = "2.31.1"          # must equal DAGU_VERSION in install.sh (see check-pins)
 node = "22"
 pnpm = "12"
+ripgrep = "16.0.0"      # SOTA search for humans; agent sessions get rg/fd via omp's embedded shell
 
 [tasks.build]
 description = "go build -o bin/foundry ./cmd/foundry"
