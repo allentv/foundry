@@ -172,6 +172,9 @@ For the dashboard and scheduled runs: `dagu server` (run history UI), and a
   instruction (see the triage rubric).
 - Protected paths in the charter are blocked in-session **and** are the files
   a human must own anyway.
+- The assumptions behind every enforcement layer are named, owned, and
+  check-backed in [`policy/TRUST.md`](policy/TRUST.md) — `foundry doctor`
+  fails if the register or its `## Assumptions` section goes missing.
 
 ## Limitations (honest)
 

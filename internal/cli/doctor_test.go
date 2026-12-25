@@ -12,6 +12,7 @@ import (
 // mistake): shell artifacts dropped, bin/foundry required.
 var doctorFiles = []string{
 	"policy/CHARTER.md",
+	"policy/TRUST.md",
 	"gates.conf",
 	"extension/index.ts",
 	"dagu/triage.yaml",
@@ -34,6 +35,9 @@ func doctorFixture(t *testing.T) (root, cfg string) {
 		content := ""
 		if f == "policy/CHARTER.md" {
 			content = "# Foundry Charter\n\n## Protected paths\n"
+		}
+		if f == "policy/TRUST.md" {
+			content = "# Trust Register\n\n## Assumptions\n"
 		}
 		writeFile(t, filepath.Join(root, f), content)
 	}
@@ -61,6 +65,7 @@ func TestDoctorAllPass(t *testing.T) {
 		"ok   : gh on PATH\n",
 		"ok   : gh authenticated\n",
 		"ok   : charter has '## Protected paths'\n",
+		"ok   : register has '## Assumptions'\n",
 		"note : FOUNDRY_CHARTER unset (charter gate inert outside workflows)\n",
 		"doctor: all checks passed\n",
 	} {
@@ -176,6 +181,43 @@ func TestDoctorMissingCharterSection(t *testing.T) {
 	}
 	want := "FAIL : charter has '## Protected paths'\n" +
 		"       fix: restore the section — the gate fail-closes without it\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("output missing %q:\n%s", want, out)
+	}
+}
+
+func TestDoctorMissingTrustRegisterHasRestoreFix(t *testing.T) {
+	root, _ := doctorFixture(t)
+	if err := os.Remove(filepath.Join(root, "policy/TRUST.md")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", toolDir(t, "omp", "dagu", "gh"))
+	swapSeams(t)
+
+	code, out := captureStdout(t, func() int { return cmdDoctor(nil) })
+	if code != 1 {
+		t.Errorf("exit = %d, want 1", code)
+	}
+	want := "FAIL : exists: policy/TRUST.md\n" +
+		"       fix: restore from git: git checkout -- policy/TRUST.md\n"
+	if !strings.Contains(out, want) {
+		t.Errorf("output missing %q:\n%s", want, out)
+	}
+}
+
+func TestDoctorMissingTrustRegisterHeading(t *testing.T) {
+	root, _ := doctorFixture(t)
+	// Rewrite the register without the Assumptions heading.
+	writeFile(t, filepath.Join(root, "policy/TRUST.md"), "# Trust Register\n\nno heading here\n")
+	t.Setenv("PATH", toolDir(t, "omp", "dagu", "gh"))
+	swapSeams(t)
+
+	code, out := captureStdout(t, func() int { return cmdDoctor(nil) })
+	if code != 1 {
+		t.Errorf("exit = %d, want 1", code)
+	}
+	want := "FAIL : register has '## Assumptions'\n" +
+		"       fix: restore from git: git checkout -- policy/TRUST.md\n"
 	if !strings.Contains(out, want) {
 		t.Errorf("output missing %q:\n%s", want, out)
 	}

@@ -22,6 +22,7 @@ const doctorFixBin = "go build -o bin/foundry ./cmd/foundry or re-run install.sh
 // and the built binary required instead.
 var requiredFiles = []string{
 	"policy/CHARTER.md",
+	"policy/TRUST.md",
 	"gates.conf",
 	"extension/index.ts",
 	"dagu/triage.yaml",
@@ -37,8 +38,9 @@ var requiredFiles = []string{
 
 // cmdDoctor ports doctor.sh plus the wrapper's trailing lines: check
 // prerequisites (omp, dagu, gh + gh auth), the checkout's required files,
-// and the charter's machine-read section; every failure prints a fix line;
-// then print the resolved checkout/config/state locations.
+// the charter's machine-read section, and the trust register's Assumptions
+// heading; every failure prints a fix line; then print the resolved
+// checkout/config/state locations.
 func cmdDoctor(args []string) int {
 	root := RootDir()
 	bootstrapPATH()
@@ -97,10 +99,21 @@ func cmdDoctor(args []string) int {
 
 	charter := filepath.Join(root, "policy/CHARTER.md")
 	if st, err := os.Stat(charter); err == nil && st.Mode().IsRegular() {
-		if hasProtectedPaths(charter) {
+		if hasHeading(charter, "## Protected paths") {
 			ok("charter has '## Protected paths'")
 		} else {
 			failCheck("charter has '## Protected paths'", "restore the section — the gate fail-closes without it")
+		}
+	}
+
+	// The trust register: heading check runs only when the file is present
+	// (a missing file already failed the required-file loop above).
+	trust := filepath.Join(root, "policy/TRUST.md")
+	if st, err := os.Stat(trust); err == nil && st.Mode().IsRegular() {
+		if hasHeading(trust, "## Assumptions") {
+			ok("register has '## Assumptions'")
+		} else {
+			failCheck("register has '## Assumptions'", "restore from git: git checkout -- policy/TRUST.md")
 		}
 	}
 
@@ -133,9 +146,9 @@ func cmdDoctor(args []string) int {
 	return 0
 }
 
-// hasProtectedPaths reports whether the charter contains the machine-read
-// heading the gate greps for (^## Protected paths).
-func hasProtectedPaths(path string) bool {
+// hasHeading reports whether the file contains a line starting with the
+// given machine-read markdown heading.
+func hasHeading(path, heading string) bool {
 	f, err := os.Open(path)
 	if err != nil {
 		return false
@@ -143,7 +156,7 @@ func hasProtectedPaths(path string) bool {
 	defer f.Close()
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
-		if strings.HasPrefix(sc.Text(), "## Protected paths") {
+		if strings.HasPrefix(sc.Text(), heading) {
 			return true
 		}
 	}
