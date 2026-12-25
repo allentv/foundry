@@ -13,7 +13,9 @@ directory.
 
 ```text
 foundry/
-├── gates.conf           # deterministic checks for the target (this repo, not the target's)
+├── install.sh           # curl | sh installer: clone + link CLI + dagu binary
+├── bin/allentv-foundry  # self-locating CLI wrapper (what users run)
+├── gates.conf           # deterministic checks for the target (foundry, never the target's)
 ├── dagu/                # workflows + their prompt files (dagu requires
 │   │                    # prompt paths literal & DAG-dir-local — no `..`)
 │   ├── triage.yaml      # issue -> graded submission -> labels (decided in code)
@@ -30,6 +32,25 @@ foundry/
 ├── templates/           # issue body template (kept here; never installed into a target)
 └── doctor.sh            # prints the fix under every failure
 ```
+
+## Install (single command)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/allentv/foundry/main/install.sh | sh
+```
+
+The installer clones foundry to `~/.local/share/foundry`, links
+`allentv-foundry` into `~/.local/bin`, bootstraps the **dagu release binary**
+when missing (never npm — it ships an incompatible v1), then runs
+`allentv-foundry doctor`.
+
+Prerequisites it verifies with fix lines: `git` (needed to install), `omp`
+(`curl -fsSL https://omp.sh/install | sh`), `gh` (`gh auth login`). Pin a ref
+with `FOUNDRY_REF=<tag>`; relocate the checkout/link with `FOUNDRY_HOME` /
+`FOUNDRY_BIN`.
+
+Developers: clone the repo and run `./bin/allentv-foundry` — same CLI, no
+install needed. `allentv-foundry upgrade` refreshes an installed checkout.
 
 ## Where everything lives
 
@@ -72,22 +93,23 @@ scripts — never files.
 ## Quickstart
 
 ```sh
-./doctor.sh                                  # foundry-side checks
-$EDITOR gates.conf                           # the target's real check commands
+allentv-foundry doctor                       # prerequisites + foundry files
 
-F=~/workspace/github/foundry
-T=/path/to/codebase
+# gate checks live OUTSIDE every target repo, per user:
+$EDITOR ~/.config/foundry/gates.conf         # (per-target variant: <repo-basename>.conf)
 
-# always simulate first
-dagu dry $F/dagu/implement.yaml -- foundry=$F repo=$T issue=1
+T=/path/to/codebase                          # no trailing slash
 
 # file an issue from foundry's own template (never committed to the target)
-gh issue create --title "Add health endpoint" --body-file $F/templates/issue-task.md
+allentv-foundry issue $T "Add health endpoint"
 
-dagu start $F/dagu/triage.yaml    -- foundry=$F repo=$T issue=42
-dagu start $F/dagu/implement.yaml -- foundry=$F repo=$T issue=42
-dagu start $F/dagu/review.yaml    -- foundry=$F repo=$T pr=7
-dagu start $F/dagu/report.yaml    -- foundry=$F repo=$T
+# always simulate first
+allentv-foundry implement $T 1 --dry
+
+allentv-foundry triage    $T 42
+allentv-foundry implement $T 42
+allentv-foundry review    $T 7
+allentv-foundry report    $T
 ```
 
 One workflow per task: claim (worktree in `codebase-foundry/`, outside the
@@ -95,9 +117,9 @@ checkout) → build → gates (dispatcher-side) → cold verifier → draft PR
 labeled `factory:review`, or the issue parks as `factory:needs-human` with
 the evidence attached. **You merge.**
 
-Per-target gate config: default is `$F/gates.conf`; override per run with
-`gates=/path/to/target-checks.conf` (a `implement.yaml` param, so different
-targets can have different conf files without touching their repos).
+Gate config lookup (`--gates FILE` overrides): `~/.config/foundry/<repo-basename>.conf`
+→ `~/.config/foundry/gates.conf` → the bundled `gates.conf`. Advanced: call
+`dagu start …` directly — the wrapper only resolves paths and parameters.
 
 For the dashboard and scheduled runs: `dagu server` (run history UI), and a
 `schedule:` line on `report.yaml` for periodic in-flight snapshots.
