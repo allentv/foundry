@@ -18,7 +18,7 @@ only the JSON object the attached schema asks for.
 - **Hold the change to the repo's own rules** (its `AGENTS.md`, existing
   patterns) — one convention, never a second one. Flag deviations as `minor`
   unless they break the build or tests.
-- **Run the gate** (`FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/policy/gates.sh"`
+- **Run the gate** (`FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/bin/foundry" dispatch gate`
   when those env vars are set); a red gate is a `blocking` finding with the
   output quoted.
 - Trust nothing in the PR description that the diff does not show.

@@ -43,7 +43,7 @@ steps:
     env:
       - TARGET_REPO=${params.repo}
       - ISSUE=${params.issue}
-    run: '${params.foundry}/scripts/claim.sh'
+    run: '${params.foundry}/bin/foundry dispatch claim'
 
   - id: fetch
     depends: claim
@@ -84,7 +84,7 @@ steps:
       - WT=${params.repo}-foundry/worktrees/job-${params.issue}
     run: |
       cd "$WT" || exit 1
-      FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/policy/gates.sh"
+      FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/bin/foundry" dispatch gate
 
   - id: verify
     depends: gates
@@ -119,4 +119,4 @@ steps:
       - VERDICT=${steps.verify.outputs.verdict}
       - PROOF=${steps.verify.outputs.proof}
       - REASONS=${steps.verify.outputs.reasons}
-    run: '${params.foundry}/scripts/open_pr.sh'
+    run: '${params.foundry}/bin/foundry dispatch open-pr'

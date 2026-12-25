@@ -15,4 +15,4 @@ steps:
   - id: report
     env:
       - TARGET_REPO=${params.repo}
-    run: '${params.foundry}/scripts/report.sh'
+    run: '${params.foundry}/bin/foundry dispatch report'

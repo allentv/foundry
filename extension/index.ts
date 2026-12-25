@@ -19,7 +19,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
  *
  * Scope: `write`/`edit`/`apply_patch`/`ast_edit` payload shapes. Bash writes
  * are NOT chartered — the dispatcher reruns the deterministic gates outside
- * the session (see policy/gates.sh), which is the backstop.
+ * the session (`foundry dispatch gate`), which is the backstop.
  */
 export default function foundryCharterGate(pi: ExtensionAPI) {
   const charterFile = process.env.FOUNDRY_CHARTER;

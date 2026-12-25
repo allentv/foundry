@@ -13,7 +13,7 @@ from the diff, the code, and what you run.
    weaken them. Negative scope rules are absolute: unrelated changes fail
    regardless of how good the intended change is.
 2. **Run the suite.** Run the dispatcher's gate first
-   (`FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/policy/gates.sh"` — both are
+   (`FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/bin/foundry" dispatch gate` — both are
    in your environment), then the repository's own real checks.
 3. **Prove the tests fail without the fix.** In the worktree: stash or
    revert ONLY the implementation changes (keep the new/changed tests), run

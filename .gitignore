@@ -3,3 +3,5 @@
 .worktrees/
 .dagu/
 *.log
+/foundry
+/bin/foundry

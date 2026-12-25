@@ -67,4 +67,4 @@ steps:
       - PRIORITY=${steps.grade.outputs.priority}
       - QUESTIONS=${steps.grade.outputs.questions}
       - SUMMARY=${steps.grade.outputs.summary}
-    run: '${params.foundry}/scripts/triage_decide.sh'
+    run: '${params.foundry}/bin/foundry dispatch triage-decide'

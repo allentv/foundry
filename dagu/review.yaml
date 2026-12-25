@@ -57,4 +57,4 @@ steps:
       - VERDICT=${steps.judge.outputs.verdict}
       - SUMMARY=${steps.judge.outputs.summary}
       - FINDINGS=${steps.judge.outputs.findings}
-    run: '${params.foundry}/scripts/review_decide.sh'
+    run: '${params.foundry}/bin/foundry dispatch review-decide'

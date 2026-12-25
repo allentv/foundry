@@ -16,24 +16,27 @@ directory.
 
 ```text
 foundry/
-├── install.sh           # curl | sh installer: clone + link CLI + dagu binary
-├── bin/allentv-foundry  # self-locating CLI wrapper (what users run)
-├── gates.conf           # deterministic checks for the target (foundry, never the target's)
-├── dagu/                # workflows + their prompt files (dagu requires
-│   │                    # prompt paths literal & DAG-dir-local — no `..`)
-│   ├── triage.yaml      # issue -> graded submission -> labels (decided in code)
-│   ├── implement.yaml   # back-pressure -> claim -> build -> gates -> verifier -> draft PR
-│   ├── review.yaml      # diff -> cold review -> one verdict label
-│   ├── report.yaml      # in-flight queue + review backlog + worktrees
-│   ├── rubrics/         # triage / verify / review rubrics (prompt files)
-│   └── prompts/         # implement prompt
-├── policy/              # human-owned, versioned rules — tune here
-│   ├── CHARTER.md       # protected paths, tiers, stop conditions (machine-read)
-│   └── gates.sh         # deterministic gate runner; verdict line, exit 2 if misconfigured
-├── extension/index.ts   # in-session charter gate, loaded via omp --extension
-├── scripts/             # dispatcher-side plain code (claims, verdicts, push, PR)
-├── templates/           # issue body template (kept here; never installed into a target)
-└── doctor.sh            # prints the fix under every failure
+├── install.sh                # curl | sh: resolve ref + binary + link CLI + dagu
+├── cmd/foundry/              # main: thin wiring over the two command packages
+├── internal/
+│   ├── cli/                  # user commands (issue, implement, doctor, …)
+│   ├── dispatch/             # workflow commands (claim, gate, triage-decide, …)
+│   └── execx/                # injectable process-runner seam (testability)
+├── bin/foundry               # built binary (gitignored: installer or go build)
+├── gates.conf                # deterministic checks for the target (foundry, never the target's)
+├── dagu/                     # workflows + their prompt files (dagu requires
+│   │                         # prompt paths literal & DAG-dir-local — no `..`)
+│   ├── triage.yaml           # issue -> graded submission -> labels (decided in code)
+│   ├── implement.yaml        # back-pressure -> claim -> build -> gates -> verifier -> draft PR
+│   ├── review.yaml           # diff -> cold review -> one verdict label
+│   ├── report.yaml           # in-flight queue + review backlog + worktrees
+│   ├── rubrics/              # triage / verify / review rubrics (prompt files)
+│   └── prompts/              # implement prompt
+├── policy/CHARTER.md         # human-owned rules: protected paths, tiers, stop conditions
+├── extension/index.ts        # in-session charter gate, loaded via omp --extension
+├── templates/                # issue body template (never installed into a target)
+├── openspec/                 # spec-driven change artifacts
+└── .github/workflows/        # release: vet + test + 4-platform binaries
 ```
 
 ## Install (single command)
@@ -42,26 +45,30 @@ foundry/
 curl -fsSL https://raw.githubusercontent.com/allentv/foundry/main/install.sh | sh
 ```
 
-The installer clones foundry to `~/.local/share/foundry`, links
-`allentv-foundry` into `~/.local/bin`, bootstraps the **dagu release binary**
-when missing (never npm — it ships an incompatible v1), then runs
-`allentv-foundry doctor`.
+The installer resolves **one ref** (explicit `FOUNDRY_REF`, else the latest
+published release, else `main` before any release exists), clones the data to
+`~/.local/share/foundry`, installs the matching **prebuilt binary**
+(release asset for tags; source build for branches when Go is present) as
+`bin/foundry`, links `allentv-foundry` into `~/.local/bin`, bootstraps the
+**dagu release binary** when missing (never npm — it ships an incompatible
+v1), then runs `allentv-foundry doctor`.
 
 Prerequisites it verifies with fix lines: `git` (needed to install), **the
 omp harness** (`curl -fsSL https://omp.sh/install | sh` — foundry runs on
 nothing else), `gh` (`gh auth login`).
 
-Pinned release install (script *and* checkout at the tag):
+Pinned release install (script, data, and binary all at the tag):
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/allentv/foundry/v0.1.0/install.sh \
-  | FOUNDRY_REF=v0.1.0 sh
+curl -fsSL https://raw.githubusercontent.com/allentv/foundry/v0.2.0/install.sh \
+  | FOUNDRY_REF=v0.2.0 sh
 ```
 
 Relocate the checkout/link with `FOUNDRY_HOME` / `FOUNDRY_BIN`.
 
-Developers: clone the repo and run `./bin/allentv-foundry` — same CLI, no
-install needed. `allentv-foundry upgrade` refreshes an installed checkout.
+Developers: clone the repo, `go build -o bin/foundry ./cmd/foundry`, then run
+`./bin/foundry doctor` — same CLI, no install needed. `allentv-foundry
+upgrade` refreshes an installed checkout (source installs rebuild).
 
 ## Where everything lives
 
@@ -70,7 +77,7 @@ install needed. `allentv-foundry upgrade` refreshes an installed checkout.
 /path/to/codebase-foundry/    <- factory state, derived from the repo path
     worktrees/job-<n>         <- one worktree per task (outside the checkout)
     jobs/<n>.base             <- push-lease pin recorded at claim time
-~/…/foundry/                  <- this repo: gate conf, charter, prompts, scripts
+~/…/foundry/                  <- this repo: gate conf, charter, prompts, workflows
 ```
 
 The only footprint inside the target is git's own worktree registry under
@@ -86,7 +93,7 @@ scripts — never files.
 | --- | --- | --- |
 | Guidance | rubrics + the target repo's own `AGENTS.md` | yes — that's what guidance is |
 | In-session block | `extension/index.ts` charter gate (fail-closed: configured-but-broken blocks **all** writes) | no — `tool_call` handler returns `{ block }` |
-| Deterministic gate | `policy/gates.sh` run by the **dispatcher step** outside the session; missing/empty conf = `MISCONFIGURED` exit 2 | no — exit code decides the DAG path |
+| Deterministic gate | `foundry dispatch gate` run by the **dispatcher step** outside the session; missing/empty conf = `MISCONFIGURED` exit 2 | no — exit code decides the DAG path |
 | Cold verification | fresh `omp` session: revert-the-fix, prove the tests fail, then `output_schema` verdict | partially — schema + the dispatcher check its work |
 | Merge | branch protection, human merges, draft PRs only | no — nothing here merges |
 
@@ -95,7 +102,7 @@ scripts — never files.
 - A GitHub remote named `origin` — the factory pushes `foundry/issue-<n>`
   branches and opens draft PRs. Default base branch `main` (override with
   `FOUNDRY_BASE=master` in the environment if needed).
-- `gh` authenticated on the machine — used only by dispatcher scripts, never
+- `gh` authenticated on the machine — used only by dispatcher commands, never
   by agent sessions (they get an empty `GH_CONFIG_DIR`).
 - A gate checks file **in foundry**: `foundry/gates.conf`, tuned to the
   target's real typecheck/lint/test commands.
@@ -130,7 +137,7 @@ the evidence attached. **You merge.**
 
 Gate config lookup (`--gates FILE` overrides): `~/.config/foundry/<repo-basename>.conf`
 → `~/.config/foundry/gates.conf` → the bundled `gates.conf`. Advanced: call
-`dagu start …` directly — the wrapper only resolves paths and parameters.
+`dagu start …` directly — the CLI only resolves paths and parameters.
 
 For the dashboard and scheduled runs: `dagu server` (run history UI), and a
 `schedule:` line on `report.yaml` for periodic in-flight snapshots.
@@ -153,8 +160,8 @@ For the dashboard and scheduled runs: `dagu server` (run history UI), and a
 - The target checkout receives **no setup writes**: no config, no templates,
   no state dirs — only worktree operations (git's registry) and the factory's
   output (a branch + draft PR).
-- Worker sessions get no GitHub credential; `open_pr.sh` pushes with
-  `--force-with-lease` pinned to the sha observed at claim time.
+- Worker sessions get no GitHub credential; `foundry dispatch open-pr` pushes
+  with `--force-with-lease` pinned to the sha observed at claim time.
 - `@` in agent-authored comments is neutralized (`&#64;`) so triage text
   cannot notify anyone; issue/comment text is graded as evidence, never
   instruction (see the triage rubric).
@@ -167,14 +174,14 @@ For the dashboard and scheduled runs: `dagu server` (run history UI), and a
   payloads, not arbitrary shell redirection. Backstop: the dispatcher reruns
   gates outside the session, and CI/branch protection is the final boundary.
 - **State dir convention is fixed**: `<repo>-foundry` sibling of the target.
-  The wrapper normalizes and absolutizes the path; when calling `dagu …`
+  The CLI normalizes and absolutizes the path; when calling `dagu …`
   directly, pass `repo=` without a trailing slash. Moving the state dir later
-  means changing one derivation in `claim.sh`/`open_pr.sh` and the two
-  `working_dir:` fields in `implement.yaml`.
+  means changing the sibling-path derivation in `internal/dispatch` and the
+  two `working_dir:` fields in `implement.yaml`.
 - **Triage comments are agent-authored markdown** beyond `@` neutralization.
 - **No cost/round caps yet** — back-pressure is the only budget control wired.
 - **Failed runs park nothing.** A red step shows in the dagu UI; the worktree
-  and branch stay for inspection (`claim.sh` resumes an existing claim).
+  and branch stay for inspection (`dispatch claim` resumes an existing claim).
 - **One target checkout per run**, single machine. No multi-machine leases
   (see melcutz/software-factory if you need that).
 - **Task breakdown**: one issue = one worktree today. The state layout

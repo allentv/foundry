@@ -25,7 +25,7 @@ number, labels, and body arrive on stdin. Work in this worktree only.
    reason.
 4. Implement the smallest change that makes it pass.
 5. Run the gate exactly as the dispatcher will:
-   `FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/policy/gates.sh"`
+   `FOUNDRY_GATES_CONF="$GATES" "$FOUNDRY_ROOT/bin/foundry" dispatch gate`
    (both variables are set in your environment). If `$GATES` is missing,
    fall back to the repo's own typecheck/lint/test commands. The dispatcher
    reruns the gate outside your session; a green you cannot reproduce
