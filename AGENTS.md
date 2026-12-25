@@ -48,7 +48,8 @@ never writes into a target checkout, draft PRs only — humans merge.
 - Workflows + their prompt files: `dagu/` (prompt paths must be **literal
   and DAG-dir-relative** — no `${params}`, no `..`; dagu rejects both).
 - Workflow env contracts are frozen: `TARGET_REPO`, `ISSUE`, `PR`,
-  `VERDICT`, `PROOF`, `REASONS`, graded triage fields, `FOUNDRY_GATES_CONF`.
+  `VERDICT`, `PROOF`, `REASONS`, `RECEIPT (optional, approve-path draft PR
+  receipt)`, graded triage fields, `FOUNDRY_GATES_CONF`.
   Renaming one means editing workflow `env:` blocks *and* the spec together.
 - Human-owned policy: `policy/CHARTER.md` (machine-read protected paths —
   keep the `## Protected paths` heading exactly).

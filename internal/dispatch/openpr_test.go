@@ -37,6 +37,7 @@ func setOpenPREnv(t *testing.T, target, issue, verdict, reasons, proof string) {
 	t.Setenv("VERDICT", verdict)
 	t.Setenv("REASONS", reasons)
 	t.Setenv("PROOF", proof)
+	t.Setenv("RECEIPT", "") // opt in per test: RECEIPT is optional
 }
 
 func countGitPush(calls []call) int {
@@ -91,8 +92,138 @@ func TestOpenPRApproveOpensLeasePinnedDraftPR(t *testing.T) {
 	wantCall(t, (*calls)[5], "capture", target, "gh", "pr", "create", "--draft",
 		"--head", branch, "--title", "foundry: #42",
 		"--body", wantBody, "--label", "factory:review")
-	if body := (*calls)[5].args[7]; strings.Contains(body, "@") {
+	if body := flagValue((*calls)[5].args, "--body"); strings.Contains(body, "@") {
 		t.Errorf("PR body still contains a raw @: %q", body)
+	}
+}
+
+// Task 3.1 / spec: work-handoff "Draft PR carries the requirements receipt"
+// — approve + supplied RECEIPT appends a "### Requirements receipt"
+// section after the proof, with @ neutralized like the rest of the body.
+func TestOpenPRApproveAppendsReceiptSection(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "repo")
+	makeClaimState(t, target, "42", "BASESHA123")
+	setOpenPREnv(t, target, "42", "approve", "", "proof")
+	t.Setenv("RECEIPT", "- restore step for @someone: Proven\n- schema change: Tested")
+
+	calls := swapSeam(t, nil, func(c call) (string, error) {
+		if c.name == "gh" && c.args[0] == "pr" {
+			return "https://example.test/pr/9", nil
+		}
+		return "", nil
+	})
+
+	out, code := runCmd(t, "open-pr")
+	if code != 0 {
+		t.Fatalf("exit = %d, stdout = %q", code, out)
+	}
+	prIdx := indexWhere(*calls, func(c call) bool {
+		return c.name == "gh" && c.args[0] == "pr"
+	})
+	if prIdx < 0 {
+		t.Fatalf("no gh pr create recorded: %+v", *calls)
+	}
+	body := flagValue((*calls)[prIdx].args, "--body")
+	want := "## Foundry draft PR for #42\n\n" +
+		"Verifier: `approve`. Proof:\n\n```\nproof\n```\n" +
+		"\n### Requirements receipt\n\n" +
+		"- restore step for &#64;someone: Proven\n- schema change: Tested\n"
+	if body != want {
+		t.Errorf("PR body = %q, want %q", body, want)
+	}
+	if !strings.Contains(body, "### Requirements receipt") {
+		t.Errorf("PR body missing the receipt heading: %q", body)
+	}
+	if !strings.Contains(body, "&#64;someone") {
+		t.Errorf("PR body missing the neutralized receipt text: %q", body)
+	}
+	if strings.Contains(body, "@") {
+		t.Errorf("PR body still contains a raw @: %q", body)
+	}
+}
+
+// Task 3.1 / spec: work-handoff "No receipt supplied" — an empty or
+// whitespace-only RECEIPT leaves the draft PR body byte-identical to the
+// proof-only baseline: no heading, no extra newlines.
+func TestOpenPRApproveWithoutReceiptKeepsBaselineBody(t *testing.T) {
+	for _, tc := range []struct{ name, receipt string }{
+		{"empty", ""},
+		{"blank after trim", "  \n\t "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			target := filepath.Join(t.TempDir(), "repo")
+			makeClaimState(t, target, "42", "BASESHA123")
+			setOpenPREnv(t, target, "42", "approve", "", "proof")
+			t.Setenv("RECEIPT", tc.receipt)
+
+			calls := swapSeam(t, nil, func(c call) (string, error) {
+				if c.name == "gh" && c.args[0] == "pr" {
+					return "https://example.test/pr/9", nil
+				}
+				return "", nil
+			})
+
+			out, code := runCmd(t, "open-pr")
+			if code != 0 {
+				t.Fatalf("exit = %d, stdout = %q", code, out)
+			}
+			prIdx := indexWhere(*calls, func(c call) bool {
+				return c.name == "gh" && c.args[0] == "pr"
+			})
+			if prIdx < 0 {
+				t.Fatalf("no gh pr create recorded: %+v", *calls)
+			}
+			body := flagValue((*calls)[prIdx].args, "--body")
+			want := "## Foundry draft PR for #42\n\n" +
+				"Verifier: `approve`. Proof:\n\n```\nproof\n```\n"
+			if body != want {
+				t.Errorf("PR body = %q, want the no-receipt baseline %q", body, want)
+			}
+			if strings.Contains(body, "Requirements receipt") {
+				t.Errorf("PR body carries an empty receipt section: %q", body)
+			}
+		})
+	}
+}
+
+// Task 3.2 / spec: work-handoff — receipts are approve-path only: with a
+// reject verdict and RECEIPT set, the park comment stays byte-identical to
+// the proof-only comment (no receipt section).
+func TestOpenPRParkIgnoresReceipt(t *testing.T) {
+	target := filepath.Join(t.TempDir(), "repo")
+	makeClaimState(t, target, "42", "BASESHA123")
+	setOpenPREnv(t, target, "42", "reject", "could not verify the fix", "log output")
+	t.Setenv("RECEIPT", "- restore step for @someone: Proven")
+
+	calls := swapSeam(t, nil, nil)
+
+	out, code := runCmd(t, "open-pr")
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0; stdout = %q", code, out)
+	}
+	want := "FOUNDRY: parked #42 (verdict=reject)\n"
+	if out != want {
+		t.Errorf("stdout = %q, want %q", out, want)
+	}
+	cmIdx := indexWhere(*calls, func(c call) bool {
+		return c.name == "gh" && c.args[0] == "issue" && c.args[1] == "comment"
+	})
+	if cmIdx < 0 {
+		t.Fatalf("no park comment recorded: %+v", *calls)
+	}
+	body := flagValue((*calls)[cmIdx].args, "--body")
+	wantBody := "## Foundry parked #42\n\n" +
+		"**Verifier verdict:** `reject`\n\n" +
+		"could not verify the fix\n\n" +
+		"### Proof\n\n```\nlog output\n```\n"
+	if body != wantBody {
+		t.Errorf("park comment = %q, want %q", body, wantBody)
+	}
+	if strings.Contains(body, "Requirements receipt") {
+		t.Errorf("park comment carries the receipt: %q", body)
+	}
+	if countGHCalls(*calls) != 3 {
+		t.Errorf("park with receipt made %d gh calls, want 3: %+v", countGHCalls(*calls), *calls)
 	}
 }
 

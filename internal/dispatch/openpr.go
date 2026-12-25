@@ -22,6 +22,10 @@ func runOpenPR(_ []string) int {
 	verdict := execx.RequireEnv("VERDICT")
 	reasons := execx.EnvOr("REASONS", "")
 	proof := execx.EnvOr("PROOF", "")
+	// RECEIPT is optional and approve-path only: the park comment never
+	// carries it (spec: work-handoff, "Draft PR carries the requirements
+	// receipt").
+	receipt := execx.EnvOr("RECEIPT", "")
 
 	state := target + "-foundry"
 	wt := filepath.Join(state, "worktrees", "job-"+issue)
@@ -103,6 +107,9 @@ func runOpenPR(_ []string) int {
 	var b strings.Builder
 	fmt.Fprintf(&b, "## Foundry draft PR for #%s\n\n", issue)
 	fmt.Fprintf(&b, "Verifier: `approve`. Proof:\n\n```\n%s\n```\n", proof)
+	if r := strings.TrimSpace(receipt); r != "" {
+		fmt.Fprintf(&b, "\n### Requirements receipt\n\n%s\n", r)
+	}
 
 	prURL, err := execx.Capture(target, "gh", "pr", "create", "--draft", "--head", branch,
 		"--title", "foundry: #"+issue, "--body", neutralizeAt(b.String()), "--label", "factory:review")
