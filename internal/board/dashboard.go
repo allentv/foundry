@@ -99,7 +99,7 @@ func cmdDashboard(args []string) int {
 func serveDashboard(targets []Target, port int) int {
 	addr := net.JoinHostPort(bindHost, strconv.Itoa(port))
 	onBound := func() { fmt.Printf("http://%s\n", addr) }
-	if err := serveHTTP(addr, newServer(targets, CollectAll).handler(), onBound); err != nil {
+	if err := serveHTTP(addr, newServer(targets, CollectAll, spawnCLI).handler(), onBound); err != nil {
 		return fail("cannot serve on %s: %v", addr, err)
 	}
 	return 0

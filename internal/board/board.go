@@ -144,3 +144,31 @@ func hasLabel(labels []string, want string) bool {
 	}
 	return false
 }
+
+// queueLabels keeps the queue/verdict labels of the factory vocabulary,
+// in collected order — the drawer wire field `labels` carries exactly
+// these (design decision #8): queue state from the issue, verdicts from
+// the issue or its linked PR. Unrelated labels and the bare factory
+// membership marker never surface.
+func queueLabels(labels []string) []string {
+	var out []string
+	for _, l := range labels {
+		if queueAndVerdictLabels[l] {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// queueAndVerdictLabels is the vocabulary subset the drawer surfaces:
+// queue state (ready, needs-human, needs-info, needs-maintainer) and
+// verdicts (review, approved, request-changes).
+var queueAndVerdictLabels = map[string]bool{
+	LabelReady:           true,
+	LabelNeedsHuman:      true,
+	LabelNeedsInfo:       true,
+	LabelNeedsMaintainer: true,
+	LabelReview:          true,
+	LabelApproved:        true,
+	LabelRequestChanges:  true,
+}

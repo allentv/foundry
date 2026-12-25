@@ -53,6 +53,7 @@ func fixtureStates() []TargetState {
 					State:      StateMerged,
 					MergedAt:   "2026-12-01T00:05:00Z",
 					HeadBranch: IssueBranch(3),
+					URL:        "https://github.com/acme/api/pull/5",
 				},
 			},
 			Branches: []string{"main"},
@@ -103,7 +104,7 @@ func TestAPIBoardJSONShapeOrderAndEscaping(t *testing.T) {
 	s := newServer(targets, func(ts []Target) ([]TargetState, error) {
 		gotTargets = ts
 		return fixtureStates(), nil
-	})
+	}, noSpawn)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/board", nil)
 	rr := httptest.NewRecorder()
@@ -188,13 +189,20 @@ func TestAPIBoardJSONShapeOrderAndEscaping(t *testing.T) {
 	for _, raw := range children {
 		child := raw.(map[string]any)
 		wantKeys(t, "child", keysOf(t, child),
-			[]string{"column", "id", "parkReasons", "receipt", "repo", "title"})
+			[]string{"column", "id", "labels", "parkReasons", "prUrl", "receipt", "repo", "title"})
 		childByID[child["id"].(string)] = child
 	}
 	if c := childByID["#22"]; c == nil {
 		t.Fatal("child #22 missing")
 	} else if c["repo"] != "acme/web" || c["column"] != "Ready" {
 		t.Errorf("child #22 = repo %v column %v", c["repo"], c["column"])
+	}
+	// Wire additions (design #8): queue/verdict labels, linked-PR URL.
+	if labels := childByID["#22"]["labels"]; !reflect.DeepEqual(labels, []any{"factory:ready"}) {
+		t.Errorf("child #22 labels = %v, want [factory:ready]", labels)
+	}
+	if childByID["#22"]["prUrl"] != "" {
+		t.Errorf("child #22 prUrl = %v, want empty (no linked PR)", childByID["#22"]["prUrl"])
 	}
 	if c := childByID["#10"]; c == nil {
 		t.Fatal("child #10 missing")
@@ -207,8 +215,15 @@ func TestAPIBoardJSONShapeOrderAndEscaping(t *testing.T) {
 	if !ok || !reflect.DeepEqual(reasons, []any{"needs a human decision"}) {
 		t.Errorf("parked child parkReasons = %v", parked["parkReasons"])
 	}
-	if receipt := childByIDOf(t, byID["acme/api#3"], "#3")["receipt"]; receipt != "merged receipt" {
+	if labels := parked["labels"]; !reflect.DeepEqual(labels, []any{"factory:needs-human"}) {
+		t.Errorf("parked child labels = %v, want [factory:needs-human]", labels)
+	}
+	merged := childByIDOf(t, byID["acme/api#3"], "#3")
+	if receipt := merged["receipt"]; receipt != "merged receipt" {
 		t.Errorf("done child receipt = %v, want merged receipt", receipt)
+	}
+	if prURL := merged["prUrl"]; prURL != "https://github.com/acme/api/pull/5" {
+		t.Errorf("done child prUrl = %v, want the linked PR URL", prURL)
 	}
 }
 
@@ -217,7 +232,7 @@ func TestAPIBoardJSONShapeOrderAndEscaping(t *testing.T) {
 func TestAPIBoardCollectorError(t *testing.T) {
 	s := newServer(nil, func([]Target) ([]TargetState, error) {
 		return nil, errCollect
-	})
+	}, noSpawn)
 	rr := httptest.NewRecorder()
 	s.handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/board", nil))
 	if rr.Code != http.StatusInternalServerError {
@@ -235,7 +250,7 @@ func TestIndexServesEmbeddedUI(t *testing.T) {
 	if err != nil {
 		t.Fatalf("embedded dist/index.html: %v", err)
 	}
-	s := newServer(nil, nil)
+	s := newServer(nil, nil, noSpawn)
 	for _, path := range []string{"/", "/index.html"} {
 		rr := httptest.NewRecorder()
 		s.handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
@@ -272,7 +287,7 @@ func TestEmittedAssetServesNonHTMLType(t *testing.T) {
 		t.Errorf("asset %q is not hash-named", name)
 	}
 
-	s := newServer(nil, nil)
+	s := newServer(nil, nil, noSpawn)
 	rr := httptest.NewRecorder()
 	s.handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/assets/"+name, nil))
 	if rr.Code != http.StatusOK {
@@ -302,7 +317,7 @@ func mustReadAsset(t *testing.T, name string) []byte {
 
 // TestUnknownRouteIs404: no route beyond the two pinned ones.
 func TestUnknownRouteIs404(t *testing.T) {
-	s := newServer(nil, nil)
+	s := newServer(nil, nil, noSpawn)
 	for _, path := range []string{"/nope", "/api/board/extra", "/api/other", "/index.html/extra"} {
 		rr := httptest.NewRecorder()
 		s.handler().ServeHTTP(rr, httptest.NewRequest(http.MethodGet, path, nil))
@@ -314,6 +329,12 @@ func TestUnknownRouteIs404(t *testing.T) {
 
 // errCollect is the fixture collector failure.
 var errCollect = errors.New("gh unavailable")
+
+// noSpawn is the SpawnFunc for tests that never exercise the action
+// routes: reaching it is a bug, not a fixture.
+func noSpawn(dir, logPath string, argv ...string) error {
+	return errors.New("board: unexpected spawn")
+}
 
 func checkProgress(t *testing.T, task map[string]any, wantDone, wantTotal int) {
 	t.Helper()

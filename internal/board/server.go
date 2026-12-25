@@ -17,24 +17,30 @@ import (
 // handlers run through httptest with zero I/O.
 type CollectFunc func(targets []Target) ([]TargetState, error)
 
-// server serves the board's two routes: the JSON projection at /api/board
-// and the embedded UI (dist bundle) at / plus its asset paths, 404
-// elsewhere. It holds no engine state, exposes no mutating endpoint, and
-// reaches GitHub/git only through the collectors' read-only allowlist.
+// server serves the board's routes: the JSON projection at /api/board,
+// the two action verbs at /api/board/actions/ (the enumerated
+// spawn-through-CLI carve-out of the read-only guarantee), and the
+// embedded UI (dist bundle) at / plus its asset paths, 404 elsewhere. It
+// holds no engine state, runs no mutating gh/git command itself — an
+// accepted action spawns the foundry CLI detached through the spawn seam
+// — and reaches GitHub/git read-only through the collectors' allowlist.
 type server struct {
 	targets []Target
 	collect CollectFunc
+	spawn   SpawnFunc
 }
 
-// newServer builds the handler around the given targets and collector.
-func newServer(targets []Target, collect CollectFunc) *server {
-	return &server{targets: targets, collect: collect}
+// newServer builds the handler around the given targets, collector, and
+// spawn seam (production: spawnCLI).
+func newServer(targets []Target, collect CollectFunc, spawn SpawnFunc) *server {
+	return &server{targets: targets, collect: collect, spawn: spawn}
 }
 
 // handler returns the server's route mux.
 func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/board", s.handleBoard)
+	mux.HandleFunc(actionRoute, s.handleAction)
 	mux.HandleFunc("/", s.handleIndex)
 	return mux
 }
@@ -58,8 +64,11 @@ type wireTask struct {
 	Children []wireChild `json:"children"`
 }
 
-// wireChild is one drawer row. Keys are always present: parkReasons is an
-// array (empty when not parked) and receipt a string (empty when none).
+// wireChild is one drawer row. Keys are always present: parkReasons and
+// labels are arrays (empty when none), receipt and prUrl strings (empty
+// when none) — labels carries the factory queue/verdict vocabulary of
+// the issue plus its linked PR, prUrl the linked PR's URL (design
+// decision #8, both additive for the drawer only).
 type wireChild struct {
 	ID          string   `json:"id"`
 	Repo        string   `json:"repo"`
@@ -67,6 +76,8 @@ type wireChild struct {
 	Column      Column   `json:"column"`
 	ParkReasons []string `json:"parkReasons"`
 	Receipt     string   `json:"receipt"`
+	Labels      []string `json:"labels"`
+	PRURL       string   `json:"prUrl"`
 }
 
 // handleBoard serves the JSON board: columns in display order, tasks
@@ -173,6 +184,10 @@ func wireChildren(children []Child) []wireChild {
 		if reasons == nil {
 			reasons = []string{}
 		}
+		labels := c.Labels
+		if labels == nil {
+			labels = []string{}
+		}
 		out = append(out, wireChild{
 			ID:          "#" + strconv.Itoa(c.Number),
 			Repo:        c.Repo,
@@ -180,6 +195,8 @@ func wireChildren(children []Child) []wireChild {
 			Column:      c.Column,
 			ParkReasons: reasons,
 			Receipt:     c.Receipt,
+			Labels:      labels,
+			PRURL:       c.PRURL,
 		})
 	}
 	return out

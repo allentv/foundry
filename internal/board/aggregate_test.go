@@ -2,6 +2,7 @@ package board
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -187,6 +188,7 @@ func TestAggregateCardAndDrawerFields(t *testing.T) {
 			PRs: []PullRequest{{
 				Number: 8, State: StateOpen, Labels: []string{LabelReview},
 				HeadBranch: IssueBranch(22), Body: "  review receipt  ",
+				URL: "https://github.com/acme/web/pull/8",
 			}},
 		},
 	}
@@ -223,8 +225,19 @@ func TestAggregateCardAndDrawerFields(t *testing.T) {
 	if child.Receipt != "review receipt" {
 		t.Errorf("receipt = %q, want trimmed linked PR body", child.Receipt)
 	}
+	if want := []string{LabelNeedsHuman, LabelReview}; !slices.Equal(child.Labels, want) {
+		t.Errorf("child labels = %v, want queue+verdict from issue and linked PR %v",
+			child.Labels, want)
+	}
+	if child.PRURL != "https://github.com/acme/web/pull/8" {
+		t.Errorf("child prUrl = %q, want the linked PR URL", child.PRURL)
+	}
 	if root.Receipt != "" {
 		t.Errorf("root receipt = %q, want empty (no linked PR)", root.Receipt)
+	}
+	if len(root.Labels) != 0 || root.PRURL != "" {
+		t.Errorf("root labels/prUrl = %v/%q, want empty (bare factory marker and no PR)",
+			root.Labels, root.PRURL)
 	}
 	if len(root.ParkReasons) != 0 {
 		t.Errorf("non-parked child has parkReasons: %v", root.ParkReasons)

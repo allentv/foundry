@@ -1,6 +1,7 @@
 package board
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,8 +20,9 @@ type Progress struct {
 }
 
 // Child is one bound issue as the drawer shows it: its own column, the
-// latest park reasons when it sits in Parked, and the receipt (the linked
-// PR body, trimmed) or empty.
+// latest park reasons when it sits in Parked, the receipt (the linked PR
+// body, trimmed) or empty, the factory queue/verdict labels it carries
+// (its own plus its linked PR's), and the linked PR's URL or empty.
 type Child struct {
 	Repo        string   `json:"repo"`
 	Number      int      `json:"number"`
@@ -28,6 +30,8 @@ type Child struct {
 	Column      Column   `json:"column"`
 	ParkReasons []string `json:"parkReasons,omitempty"`
 	Receipt     string   `json:"receipt,omitempty"`
+	Labels      []string `json:"labels,omitempty"`
+	PRURL       string   `json:"prUrl,omitempty"`
 }
 
 // Task is one board card: a task's identity (the root issue), title,
@@ -92,12 +96,19 @@ func Aggregate(states []TargetState, bindings []Binding) []Task {
 				Number: cref.Number,
 				Title:  ci.Title,
 				Column: col,
+				Labels: queueLabels(ci.Labels),
 			}
 			if col == ColumnParked {
 				child.ParkReasons = append(child.ParkReasons, ci.Comments...)
 			}
 			if pr, ok := linkedPR(cst, cref.Number); ok {
 				child.Receipt = strings.TrimSpace(pr.Body)
+				child.PRURL = pr.URL
+				for _, l := range queueLabels(pr.Labels) {
+					if !slices.Contains(child.Labels, l) {
+						child.Labels = append(child.Labels, l)
+					}
+				}
 			}
 			if col == ColumnDone {
 				task.Progress.Done++
