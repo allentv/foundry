@@ -49,9 +49,9 @@
 
 ## 5. Release
 
-- [ ] 5.1 Tag `v0.2.1` and verify the release workflow succeeds with four
+- [x] 5.1 Tag `v0.2.1` and verify the release workflow succeeds with four
       platform assets
-- [ ] 5.2 Run a fresh install resolving the latest release and verify
+- [x] 5.2 Run a fresh install resolving the latest release and verify
       `allentv-foundry version` reports `v0.2.1`, doctor passes with the
       register present, and `implement --dry` works through the link
 
