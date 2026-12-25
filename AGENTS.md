@@ -1,0 +1,92 @@
+# AGENTS.md — foundry
+
+Guidance for agents (and humans) working **on this repository**. This file is
+the *guidance* layer only: what it says, the machine enforces elsewhere.
+Behavioral contracts live in `openspec/`; exit codes, tests, and CI decide.
+
+## What this repo is
+
+A local-first software factory: dagu = clock/state machine, **omp = worker**
+(the only supported harness), plain code = everything else. One Go binary,
+two audiences:
+
+```text
+allentv-foundry <cmd>            user CLI          -> internal/cli
+foundry dispatch <cmd>           workflow steps    -> internal/dispatch
+```
+
+Targets are operated from the outside: sibling `<repo>-foundry/` state,
+never writes into a target checkout, draft PRs only — humans merge.
+
+## Hard rules (violations are bugs, not style)
+
+- **No new Go dependencies.** Stdlib only; `go.mod` stays as it is.
+- **No new shell in the dispatcher.** The shell era is deleted on purpose;
+  new commands are Go commands in `internal/dispatch` or `internal/cli`.
+- **Command packages stay disjoint.** Register via `init()` → `register()`
+  in your own package's files. Never add a shared registry or reach into
+  the sibling package.
+- **No direct `os/exec` in command packages.** All process execution goes
+  through `internal/execx` (`ExecInherit`/`Capture`) — that seam is what
+  makes the tests cheap. Tests swap it; production uses the default.
+- **`internal/cli/base.go`, `internal/execx/`, `cmd/foundry/`** are shared
+  surface: change them only when the change is *about* them, and say so.
+- **Messages and exit codes are contract.** `FOUNDRY_GATE:` verdicts,
+  `FOUNDRY:`/`FOUNDRY_TRIAGE:`/`FOUNDRY_REVIEW:` lines, `allentv-foundry:`
+  errors, and exit codes (gate: 0/1/2) are pinned by specs and tests —
+  change them only with the spec, in the same commit.
+- **Fail directions are the contract**: gate fail-closed (misconfigured ⇒
+  exit 2), handoff parks rather than pushes when unsure, lease refusal is a
+  hard failure, charter gate fail-closes on a broken charter.
+- **Never write into a target repository** (config, templates, state) —
+  from code, tests, or docs examples. State is always sibling/`~/.config`.
+
+## Where things live
+
+- Behavior contracts: `openspec/changes/<change>/specs/` (open) — these,
+  not the README, are the source of truth for what commands must do.
+- Workflows + their prompt files: `dagu/` (prompt paths must be **literal
+  and DAG-dir-relative** — no `${params}`, no `..`; dagu rejects both).
+- Workflow env contracts are frozen: `TARGET_REPO`, `ISSUE`, `PR`,
+  `VERDICT`, `PROOF`, `REASONS`, graded triage fields, `FOUNDRY_GATES_CONF`.
+  Renaming one means editing workflow `env:` blocks *and* the spec together.
+- Human-owned policy: `policy/CHARTER.md` (machine-read protected paths —
+  keep the `## Protected paths` heading exactly).
+- In-session enforcement: `extension/index.ts` (omp extension; note the
+  loader breaks on `x://`-style regex literals — parse schemes as strings).
+
+## Process
+
+- Use OpenSpec: new work starts as a change under `openspec/changes/`
+  (`openspec new change`, then proposal → specs → design → tasks, then
+  apply). Do not implement behavior changes without a change unless it is
+  trivial docs/CI.
+- Keep commits in logical groups; imperative subjects, `type(scope): …`.
+
+## Verify before you claim done
+
+```sh
+gofmt -l .                  # empty
+go vet ./...
+go test ./...                # no skips; real-git tests need git on PATH
+go build -o bin/foundry ./cmd/foundry
+./bin/foundry doctor
+dagu dry dagu/triage.yaml    -- foundry=$PWD repo=$PWD issue=1
+dagu dry dagu/implement.yaml -- foundry=$PWD repo=$PWD issue=1
+dagu dry dagu/review.yaml    -- foundry=$PWD repo=$PWD pr=1
+dagu dry dagu/report.yaml    -- foundry=$PWD repo=$PWD
+```
+
+CI runs `go vet` + `go test` on tag builds; a green local run is the
+expected state before any push. If a check fails because of a file outside
+your change's package, re-scope your check before suspecting the file.
+
+## Not in this repo
+
+- No `.agents/` directory (yet): OpenSpec's skills are machine-level in
+  `~/.agents/skills/`, and a second project rules-folder would split the
+  guidance surface. Add `.agents/skills/` only when project-scoped skills
+  actually exist.
+- No target-repo setup files (`templates/` are *copied by users* or used
+  via `gh issue create --body-file`, never installed).
+- No merge automation, ever — humans merge.
