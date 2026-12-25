@@ -94,9 +94,9 @@
 
 ## 5. Release verification
 
-- [ ] 5.1 Tag `v0.2.0` and verify the release workflow run succeeds with
+- [x] 5.1 Tag `v0.2.0` and verify the release workflow run succeeds with
       four platform assets attached to the release
-- [ ] 5.2 Run the pristine-container test: the documented one-liner installs,
+- [x] 5.2 Run the pristine-container test: the documented one-liner installs,
       doctor reports omp/gh fixes with dagu OK, and `implement --dry` passes
       in the container
 
