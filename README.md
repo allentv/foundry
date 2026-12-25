@@ -45,9 +45,16 @@ when missing (never npm — it ships an incompatible v1), then runs
 `allentv-foundry doctor`.
 
 Prerequisites it verifies with fix lines: `git` (needed to install), `omp`
-(`curl -fsSL https://omp.sh/install | sh`), `gh` (`gh auth login`). Pin a ref
-with `FOUNDRY_REF=<tag>`; relocate the checkout/link with `FOUNDRY_HOME` /
-`FOUNDRY_BIN`.
+(`curl -fsSL https://omp.sh/install | sh`), `gh` (`gh auth login`).
+
+Pinned release install (script *and* checkout at the tag):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/allentv/foundry/v0.1.0/install.sh \
+  | FOUNDRY_REF=v0.1.0 sh
+```
+
+Relocate the checkout/link with `FOUNDRY_HOME` / `FOUNDRY_BIN`.
 
 Developers: clone the repo and run `./bin/allentv-foundry` — same CLI, no
 install needed. `allentv-foundry upgrade` refreshes an installed checkout.
