@@ -113,8 +113,9 @@ mise run verify
 ```
 
 Every task (`build`, `fmt`, `vet`, `test`, `lint`, `verify`, `doctor`,
-`dagu-dry`, `check-pins`) execs a raw command from the block below; on a
-machine without mise, run that block directly instead. golangci-lint is
+`dagu-dry`, `check-pins`, `sandbox`, `sandbox-build`) execs a raw
+command from the blocks below; on a machine without mise, run those
+blocks directly instead. golangci-lint is
 pinned v2.16.0 — the same version CI pins — installable with
 `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0`
 (`go.mod` untouched):
@@ -130,6 +131,14 @@ dagu dry dagu/triage.yaml    -- foundry=$PWD repo=$PWD issue=1
 dagu dry dagu/implement.yaml -- foundry=$PWD repo=$PWD issue=1
 dagu dry dagu/review.yaml    -- foundry=$PWD repo=$PWD pr=1
 dagu dry dagu/report.yaml    -- foundry=$PWD repo=$PWD
+```
+
+The offline end-to-end suite (`sandbox` / `sandbox-build`) needs docker
+— details in `sandbox/README.md`:
+
+```sh
+docker build -f sandbox/Dockerfile -t foundry-sandbox .
+docker run --rm --network=none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/foundry" -w /foundry foundry-sandbox ./sandbox/run.sh
 ```
 
 CI runs `go vet`, `go test`, and pinned golangci-lint
