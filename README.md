@@ -144,8 +144,47 @@ Gate config lookup (`--gates FILE` overrides): `~/.config/foundry/<repo-basename
 → `~/.config/foundry/gates.conf` → the bundled `gates.conf`. Advanced: call
 `dagu start …` directly — the CLI only resolves paths and parameters.
 
-For the dashboard and scheduled runs: `dagu server` (run history UI), and a
-`schedule:` line on `report.yaml` for periodic in-flight snapshots.
+For run history and scheduled runs: `dagu server` (the engine's own UI), and
+a `schedule:` line on `report.yaml` for periodic in-flight snapshots.
+
+## Dashboard / task board
+
+```sh
+allentv-foundry dashboard $T             # one target
+allentv-foundry dashboard $T $T2         # several targets: one shared board
+```
+
+`dashboard` serves a **read-only task board** at `http://127.0.0.1:7417`
+and prints the URL — `--port` changes it. With no repo arguments it prints
+usage and exits 1 without binding a port.
+
+The unit on the board is a **task**, not an issue: a factory tracking issue
+that binds child issues across repos via `owner/repo#N` references in its
+body or, when nothing binds it, a factory-labeled issue standing alone as a
+task of one. Each card aggregates its children behind a single `k/m`
+progress chip (children through to Done / total) and sits in one of six
+columns:
+
+```text
+Parked  Inbox  Ready  In progress  In review  Done
+```
+
+A task sits in the column of its **weakest child**, with Parked overriding
+everything else; a task is Done only when every child is done, and the Done
+column is capped at the 20 most recently completed tasks.
+
+**No external PM system.** The board reads only the configured targets'
+GitHub state — issues, PRs, branches. No JIRA or other external
+project-management system is consulted, and planning tools (OpenSpec, Spec
+Kit, BMAD, custom) are irrelevant to the factory: whatever the approach,
+plans must reduce to factory tasks (issues + bindings) first, and planning
+artifacts themselves are never read.
+
+**Read-only, engine-invisible.** Nothing mutates: collectors are restricted
+to read commands of `gh` and `git` — no label edits, no comments, no PR
+operations. The board and its JSON carry no workflow-engine vocabulary
+anywhere: no engine names, run ids, step names, or log paths — factory
+vocabulary only, rendered from git and GitHub alone.
 
 ## Tuning
 

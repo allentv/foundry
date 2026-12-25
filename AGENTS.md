@@ -25,7 +25,11 @@ never writes into a target checkout, draft PRs only — humans merge.
   new commands are Go commands in `internal/dispatch` or `internal/cli`.
 - **Command packages stay disjoint.** Register via `init()` → `register()`
   in your own package's files. Never add a shared registry or reach into
-  the sibling package.
+  the sibling package. The three are `internal/cli`, `internal/dispatch`,
+  and `internal/board` (the read-only task board, `dashboard`).
+  `internal/board`'s label/branch constants table and
+  `internal/dispatch`'s hardcoded label/branch strings are one vocabulary —
+  they move together (tests pin them).
 - **No direct `os/exec` in command packages.** All process execution goes
   through `internal/execx` (`ExecInherit`/`Capture`) — that seam is what
   makes the tests cheap. Tests swap it; production uses the default.
@@ -63,6 +67,12 @@ never writes into a target checkout, draft PRs only — humans merge.
   apply). Do not implement behavior changes without a change unless it is
   trivial docs/CI.
 - Keep commits in logical groups; imperative subjects, `type(scope): …`.
+- **OpenSpec is this repository's development process, not a product
+  requirement.** The factory itself is planning-approach agnostic: OpenSpec,
+  Spec Kit, BMAD, or a custom process must all reduce to factory tasks
+  (issues + bindings) before any foundry code sees them. Never bake
+  planning-tool artifacts, formats, or vocabulary into product code — the
+  board, executor, and dispatcher consume tasks only.
 
 ## Verify before you claim done
 

@@ -23,6 +23,7 @@ var doctorFiles = []string{
 	"dagu/rubrics/verify.md",
 	"dagu/rubrics/review.md",
 	"dagu/prompts/implement.md",
+	"webui/index.html",
 	"bin/foundry",
 }
 
