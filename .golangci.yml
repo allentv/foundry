@@ -1,0 +1,4 @@
+# golangci-lint v2 config — default linter set (errcheck, govet,
+# ineffassign, staticcheck, unused); no opinionated extras. Any exclusion
+# must be a narrowly scoped exclude-rules entry with an inline # reason:.
+version: "2"
