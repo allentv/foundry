@@ -1,0 +1,5 @@
+# Normalize line endings: LF in the repo, LF on checkout.
+* text=auto eol=lf
+
+# Built frontend bundle: byte-for-byte freshness gate owns it; hide from PR diffs.
+webui/dist/** linguist-generated

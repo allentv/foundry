@@ -1,0 +1,34 @@
+# EditorConfig: https://EditorConfig.org
+# Editor-side hygiene only — gofmt (mise run fmt) and the webui
+# freshness gate remain the enforcers. Agents follow AGENTS.md.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.go]
+indent_style = tab          # gofmt is the enforcer; size is display-only
+
+[*.{js,jsx,ts,tsx,css,html,json,yaml,yml,sh,toml,conf}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+indent_style = space
+trim_trailing_whitespace = false   # preserve Markdown hard line breaks
+
+# Generated output — never normalize (freshness gate diffs it byte-for-byte).
+[webui/dist/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+
+[webui/pnpm-lock.yaml]
+insert_final_newline = unset
+trim_trailing_whitespace = unset
