@@ -1,5 +1,10 @@
 # foundry
 
+> **Colophon:** this repository was created and updated using the **omp
+> harness** driving the **MiMo v2.6 Flash** LLM
+> (`openrouter/xiaomi/mimo-v2.6-flash`) — including its workflows, specs,
+> Go implementation, and this README.
+
 A local-first software factory built **for the omp harness**: dagu is the
 clock and state machine, **omp is the worker and reviewer**, and plain
 scripts decide everything that matters. Every agent step runs `provider: omp`
