@@ -63,14 +63,14 @@
       README references from `policy/gates.sh` to
       `bin/foundry dispatch gate`, and verify `grep -r 'gates.sh\|scripts/'`
       finds no live references outside `openspec/` and git history
-- [ ] 3.3 Rewrite `install.sh` to resolve one ref (explicit `FOUNDRY_REF`,
+- [x] 3.3 Rewrite `install.sh` to resolve one ref (explicit `FOUNDRY_REF`,
       else latest release tag), clone data at it, download the matching
       platform asset into `bin/foundry` with a `go build` fallback for
       `FOUNDRY_REF=main`, link `allentv-foundry`, keep the dagu bootstrap;
       add `.github/workflows/release.yml` (vet+test then 4-platform assets);
       verify with `bash -n` and a local `FOUNDRY_REF=main` install into temp
       dirs driving `version` and `implement --dry`
-- [ ] 3.4 Update `README.md` (binary install, build-from-source for
+- [x] 3.4 Update `README.md` (binary install, build-from-source for
       developers: `go build -o bin/foundry ./cmd/foundry`) and doctor's
       required-file list (drop shell artifacts, require `bin/foundry` with a
       build-fix line); verify doctor output shows the new list and README
@@ -88,7 +88,7 @@
       `bin/allentv-foundry`; add `/bin/foundry` to `.gitignore`; verify the
       suite and `dagu dry` ×4 still pass and grep finds no dangling
       references
-- [ ] 4.4 Verify a fresh install e2e: install to temp `FOUNDRY_HOME`/`FOUNDRY_BIN`,
+- [x] 4.4 Verify a fresh install e2e: install to temp `FOUNDRY_HOME`/`FOUNDRY_BIN`,
       run `allentv-foundry doctor` and `implement <repo> <n> --dry` through
       the installed link, then `upgrade`
 
