@@ -27,7 +27,7 @@ if command -v gh >/dev/null 2>&1; then
     || bad "gh authenticated" "gh auth login"
 fi
 
-for f in policy/CHARTER.md policy/gates.sh extension/index.ts \
+for f in policy/CHARTER.md policy/gates.sh gates.conf extension/index.ts \
          dagu/triage.yaml dagu/implement.yaml dagu/review.yaml dagu/report.yaml \
          dagu/rubrics/triage.md dagu/rubrics/verify.md dagu/rubrics/review.md \
          dagu/prompts/implement.md \
