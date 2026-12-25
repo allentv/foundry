@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory board</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --ink: #1f2328;
+    --muted: #656d76;
+    --border: #d0d7de;
+    --accent: #0969da;
+    --card-shadow: 0 1px 2px rgba(31, 35, 40, 0.08);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    padding: 14px 20px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { margin: 0; font-size: 16px; font-weight: 650; }
+  #status { font-size: 12px; color: var(--muted); }
+  #status.error { color: #b42318; }
+
+  #board {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 16px 20px 24px;
+    overflow-x: auto;
+  }
+  .column {
+    flex: 1 1 0;
+    min-width: 200px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--card-shadow);
+  }
+  .column-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .column-name { margin: 0; font-size: 13px; font-weight: 650; }
+  .column-count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: #eaeef2;
+    color: #424a53;
+    font-size: 12px;
+    text-align: center;
+  }
+  .column[data-column="Parked"] .column-name { color: #7d4e00; }
+  .column[data-column="Inbox"] .column-name { color: #424a53; }
+  .column[data-column="Ready"] .column-name { color: #0550ae; }
+  .column[data-column="In progress"] .column-name { color: #8250df; }
+  .column[data-column="In review"] .column-name { color: #0a6c74; }
+  .column[data-column="Done"] .column-name { color: #116329; }
+
+  .column-list { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+  .empty { margin: 4px 2px; color: var(--muted); font-size: 12px; }
+
+  .card {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: var(--card-shadow);
+  }
+  .card:hover, .card:focus-visible { border-color: var(--accent); outline: none; }
+  .card-id { display: block; font-size: 11px; color: var(--muted); }
+  .card-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 2px; }
+  .card-title { font-weight: 600; overflow-wrap: anywhere; }
+  .chip {
+    flex: none;
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #eaeef2;
+    color: #424a53;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .chip-done { background: #dafbe1; border-color: #aceebb; color: #116329; }
+
+  #backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(31, 35, 40, 0.35);
+    z-index: 20;
+  }
+  #drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(460px, 92vw);
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    box-shadow: -8px 0 24px rgba(31, 35, 40, 0.12);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .drawer-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .drawer-head .card-id { margin-bottom: 2px; }
+  .drawer-head h2 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+  #drawer-close {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  #drawer-close:hover { color: var(--ink); border-color: var(--accent); }
+  #drawer-body { padding: 12px 16px 20px; overflow-y: auto; }
+
+  .children { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+  .child { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; }
+  .child-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .child-id { font-size: 12px; }
+  .child-repo { font-size: 12px; color: var(--muted); }
+  .badge {
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #eaeef2;
+    color: #424a53;
+    white-space: nowrap;
+  }
+  .badge[data-column="Parked"] { background: #fff8c5; color: #7d4e00; }
+  .badge[data-column="Inbox"] { background: #eaeef2; color: #424a53; }
+  .badge[data-column="Ready"] { background: #ddf4ff; color: #0550ae; }
+  .badge[data-column="In progress"] { background: #fbefff; color: #8250df; }
+  .badge[data-column="In review"] { background: #e6f6f4; color: #0a6c74; }
+  .badge[data-column="Done"] { background: #dafbe1; color: #116329; }
+
+  .park { margin-top: 8px; }
+  .park h4 { margin: 0 0 4px; font-size: 12px; color: #7d4e00; }
+  .park ul { margin: 0; padding-left: 18px; }
+  .park li { font-size: 13px; }
+  .receipt {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #f6f8fa;
+    font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  @media (max-width: 760px) {
+    .column { flex: 0 0 240px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Factory board</h1>
+  <span id="status"></span>
+</header>
+
+<main id="board" aria-label="Task board"></main>
+
+<div id="backdrop" hidden></div>
+<aside id="drawer" hidden role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+  <div class="drawer-head">
+    <div>
+      <span id="drawer-id" class="card-id mono"></span>
+      <h2 id="drawer-title"></h2>
+    </div>
+    <button id="drawer-close" type="button" aria-label="Close drawer">&times;</button>
+  </div>
+  <div id="drawer-body"></div>
+</aside>
+
+<script>
+(function () {
+  "use strict";
+
+  var POLL_MS = 5000;
+
+  var boardEl = document.getElementById("board");
+  var statusEl = document.getElementById("status");
+  var drawerEl = document.getElementById("drawer");
+  var backdropEl = document.getElementById("backdrop");
+  var drawerIdEl = document.getElementById("drawer-id");
+  var drawerTitleEl = document.getElementById("drawer-title");
+  var drawerBodyEl = document.getElementById("drawer-body");
+
+  var haveData = false;
+  var inFlight = false;
+
+  function str(value) {
+    return value == null ? "" : String(value);
+  }
+
+  function text(tag, className, value) {
+    var node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    node.textContent = str(value);
+    return node;
+  }
+
+  function setStatus(message, isError) {
+    statusEl.textContent = message;
+    statusEl.className = isError ? "error" : "";
+  }
+
+  function cardEl(task) {
+    var card = document.createElement("button");
+    card.type = "button";
+    card.className = "card";
+    card.appendChild(text("span", "card-id mono", task.id));
+
+    var row = document.createElement("span");
+    row.className = "card-row";
+    row.appendChild(text("span", "card-title", task.title));
+
+    var done = 0;
+    var total = 0;
+    if (task.progress && typeof task.progress === "object") {
+      done = Number(task.progress.done) || 0;
+      total = Number(task.progress.total) || 0;
+    }
+    var chip = text("span", "chip", done + "/" + total);
+    if (total > 0 && done >= total) {
+      chip.className = "chip chip-done";
+    }
+    row.appendChild(chip);
+    card.appendChild(row);
+
+    card.addEventListener("click", function () {
+      openDrawer(task);
+    });
+    return card;
+  }
+
+  function columnEl(name, tasks) {
+    var column = document.createElement("section");
+    column.className = "column";
+    column.setAttribute("data-column", name);
+
+    var head = document.createElement("div");
+    head.className = "column-head";
+    head.appendChild(text("h2", "column-name", name));
+    head.appendChild(text("span", "column-count", tasks.length));
+    column.appendChild(head);
+
+    var list = document.createElement("div");
+    list.className = "column-list";
+    if (tasks.length === 0) {
+      list.appendChild(text("p", "empty", "No tasks"));
+    } else {
+      tasks.forEach(function (task) {
+        list.appendChild(cardEl(task));
+      });
+    }
+    column.appendChild(list);
+    return column;
+  }
+
+  function render(data) {
+    var columns = Array.isArray(data.columns) ? data.columns : [];
+    var tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    var byColumn = {};
+    columns.forEach(function (name) {
+      byColumn[name] = [];
+    });
+    tasks.forEach(function (task) {
+      var name = task && typeof task.column === "string" ? task.column : "";
+      if (Object.prototype.hasOwnProperty.call(byColumn, name)) {
+        byColumn[name].push(task);
+      }
+    });
+
+    boardEl.textContent = "";
+    columns.forEach(function (name) {
+      boardEl.appendChild(columnEl(name, byColumn[name]));
+    });
+    haveData = true;
+  }
+
+  function childEl(child) {
+    var item = document.createElement("li");
+    item.className = "child";
+
+    var head = document.createElement("div");
+    head.className = "child-head";
+    head.appendChild(text("span", "child-id mono", child.id));
+    head.appendChild(text("span", "child-repo", child.repo));
+    var column = str(child.column);
+    var badge = text("span", "badge", column);
+    badge.setAttribute("data-column", column);
+    head.appendChild(badge);
+    item.appendChild(head);
+
+    var reasons = Array.isArray(child.parkReasons) ? child.parkReasons : [];
+    if (reasons.length > 0) {
+      var park = document.createElement("div");
+      park.className = "park";
+      park.appendChild(text("h4", null, "Park reasons"));
+      var list = document.createElement("ul");
+      reasons.forEach(function (reason) {
+        list.appendChild(text("li", null, reason));
+      });
+      park.appendChild(list);
+      item.appendChild(park);
+    }
+
+    if (typeof child.receipt === "string" && child.receipt.trim() !== "") {
+      item.appendChild(text("pre", "receipt", child.receipt));
+    }
+    return item;
+  }
+
+  function openDrawer(task) {
+    drawerIdEl.textContent = str(task.id);
+    drawerTitleEl.textContent = str(task.title);
+    drawerBodyEl.textContent = "";
+
+    var children = Array.isArray(task.children) ? task.children : [];
+    if (children.length === 0) {
+      drawerBodyEl.appendChild(text("p", "empty", "No bound children."));
+    } else {
+      var list = document.createElement("ul");
+      list.className = "children";
+      children.forEach(function (child) {
+        list.appendChild(childEl(child));
+      });
+      drawerBodyEl.appendChild(list);
+    }
+
+    drawerEl.hidden = false;
+    backdropEl.hidden = false;
+    document.getElementById("drawer-close").focus();
+  }
+
+  function closeDrawer() {
+    drawerEl.hidden = true;
+    backdropEl.hidden = true;
+  }
+
+  document.getElementById("drawer-close").addEventListener("click", closeDrawer);
+  backdropEl.addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !drawerEl.hidden) {
+      closeDrawer();
+    }
+  });
+
+  function refresh() {
+    if (inFlight) {
+      return;
+    }
+    inFlight = true;
+    fetch("/api/board")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (data) {
+        render(data);
+        setStatus("Updated " + new Date().toLocaleTimeString(), false);
+      })
+      .catch(function () {
+        setStatus(
+          haveData
+            ? "Refresh failed \u2014 showing last data"
+            : "Unable to load the board",
+          true
+        );
+      })
+      .then(function () {
+        inFlight = false;
+      });
+  }
+
+  refresh();
+  setInterval(refresh, POLL_MS);
+})();
+</script>
+</body>
+</html>
