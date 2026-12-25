@@ -1,0 +1,55 @@
+// Command foundry is the foundry software-factory CLI and dispatcher.
+//
+// One binary, two audiences:
+//
+//   - users:      allentv-foundry <issue|triage|implement|review|report|doctor|upgrade|version|help>
+//   - workflows:  foundry dispatch <claim|gate|triage-decide|open-pr|review-decide|report>
+//
+// Command packages own their inventories (init() self-registration inside
+// internal/cli and internal/dispatch) so the two namespaces stay disjoint.
+package main
+
+import (
+	"fmt"
+	"os"
+
+	"github.com/allentv/foundry/internal/cli"
+	"github.com/allentv/foundry/internal/dispatch"
+)
+
+func main() {
+	os.Exit(run(os.Args[1:]))
+}
+
+func run(args []string) int {
+	if len(args) == 0 {
+		cli.Usage()
+		return 0
+	}
+
+	if args[0] == "dispatch" {
+		if len(args) < 2 {
+			fmt.Fprintln(os.Stderr, "foundry: dispatch needs a subcommand (claim|gate|triage-decide|open-pr|review-decide|report)")
+			return 1
+		}
+		fn, ok := dispatch.Commands[args[1]]
+		if !ok {
+			fmt.Fprintf(os.Stderr, "foundry: unknown dispatch command: %s\n", args[1])
+			return 1
+		}
+		return fn(args[2:])
+	}
+
+	if args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
+		cli.Usage()
+		return 0
+	}
+
+	fn, ok := cli.Commands[args[0]]
+	if !ok {
+		cli.Usage()
+		fmt.Fprintf(os.Stderr, "allentv-foundry: unknown command: %s\n", args[0])
+		return 1
+	}
+	return fn(args[1:])
+}
