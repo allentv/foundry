@@ -1,0 +1,113 @@
+$ ./bin/foundry
+allentv-foundry — local-first software factory (dagu + omp)
+
+Usage:
+  allentv-foundry doctor                       check prerequisites and foundry files
+  allentv-foundry issue     <repo> <title>     file an issue from foundry's template
+  allentv-foundry triage    <repo> <issue>     grade + label one issue
+  allentv-foundry implement <repo> <issue>     claim -> build -> gates -> verify -> draft PR
+  allentv-foundry review    <repo> <pr>        cold review of one pull request
+  allentv-foundry report    <repo>             in-flight queue, review backlog, worktrees
+  allentv-foundry dashboard <repo>...          read-only task board at http://127.0.0.1:7417
+  allentv-foundry upgrade                      update the foundry checkout
+  allentv-foundry help | version
+
+Options:
+  --dry              simulate with `dagu dry` instead of running
+  --gates FILE       gate checks conf for implement (default lookup, outside the
+                     target repo: ~/.config/foundry/<repo-basename>.conf, then
+                     ~/.config/foundry/gates.conf, then the bundled default)
+  --stop-if N        implement: refuse to start while N PRs await review (default 3)
+  --base NAME        base branch for claims (default main; sets FOUNDRY_BASE)
+
+The target repository is never modified by setup: state lives in a sibling
+<repo>-foundry/ directory; the factory only pushes branches and draft PRs.
+[exit=0]
+
+$ ./bin/foundry frobnicate
+allentv-foundry — local-first software factory (dagu + omp)
+
+Usage:
+  allentv-foundry doctor                       check prerequisites and foundry files
+  allentv-foundry issue     <repo> <title>     file an issue from foundry's template
+  allentv-foundry triage    <repo> <issue>     grade + label one issue
+  allentv-foundry implement <repo> <issue>     claim -> build -> gates -> verify -> draft PR
+  allentv-foundry review    <repo> <pr>        cold review of one pull request
+  allentv-foundry report    <repo>             in-flight queue, review backlog, worktrees
+  allentv-foundry dashboard <repo>...          read-only task board at http://127.0.0.1:7417
+  allentv-foundry upgrade                      update the foundry checkout
+  allentv-foundry help | version
+
+Options:
+  --dry              simulate with `dagu dry` instead of running
+  --gates FILE       gate checks conf for implement (default lookup, outside the
+                     target repo: ~/.config/foundry/<repo-basename>.conf, then
+                     ~/.config/foundry/gates.conf, then the bundled default)
+  --stop-if N        implement: refuse to start while N PRs await review (default 3)
+  --base NAME        base branch for claims (default main; sets FOUNDRY_BASE)
+
+The target repository is never modified by setup: state lives in a sibling
+<repo>-foundry/ directory; the factory only pushes branches and draft PRs.
+allentv-foundry: unknown command: frobnicate
+[exit=1]
+
+$ ./bin/foundry dispatch
+foundry: dispatch needs a subcommand (claim|gate|triage-decide|open-pr|review-decide|report)
+[exit=1]
+
+$ ./bin/foundry dispatch bogus
+foundry: unknown dispatch command: bogus
+[exit=1]
+
+$ ./bin/foundry doctor extra
+allentv-foundry: doctor takes no arguments
+[exit=1]
+
+$ ./bin/foundry dashboard
+allentv-foundry: usage: allentv-foundry dashboard <repo>... [--port N]
+[exit=1]
+
+$ ./bin/foundry dashboard /nonexistent-sandbox-dir
+allentv-foundry: not a directory: /nonexistent-sandbox-dir
+[exit=1]
+
+$ ./bin/foundry dashboard <WORK>/nongit
+allentv-foundry: not a git repository: <WORK>/nongit
+[exit=1]
+
+$ ./bin/foundry triage
+allentv-foundry: usage: allentv-foundry triage <repo> <issue> [options]
+[exit=1]
+
+$ ./bin/foundry implement
+allentv-foundry: usage: allentv-foundry implement <repo> <issue> [options]
+[exit=1]
+
+$ ./bin/foundry issue
+allentv-foundry: usage: allentv-foundry issue <repo> <title>
+[exit=1]
+
+$ ./bin/foundry review
+allentv-foundry: usage: allentv-foundry review <repo> <pr> [options]
+[exit=1]
+
+$ ./bin/foundry report
+allentv-foundry: usage: allentv-foundry report <repo> [options]
+[exit=1]
+
+$ ./bin/foundry upgrade extra-arg
+allentv-foundry: upgrade takes no arguments
+[exit=1]
+
+$ ./bin/foundry version
+foundry <DESCRIBE>
+[exit=0]
+
+$ env -u FOUNDRY_GATES_CONF ./bin/foundry dispatch gate
+FOUNDRY_GATE: MISCONFIGURED FOUNDRY_GATES_CONF not set (path to the checks conf — kept outside the target repo, e.g. foundry/gates.conf)
+[exit=2]
+
+$ FOUNDRY_GATES_CONF=/nonexistent/x.conf ./bin/foundry dispatch gate
+FOUNDRY_GATE: MISCONFIGURED missing=/nonexistent/x.conf
+[exit=2]
+

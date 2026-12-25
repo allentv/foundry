@@ -1,0 +1,104 @@
+$ dagu dry dagu/triage.yaml -- foundry=<ROOT> repo=<ROOT> issue=1
+time=<TS> level=INFO msg="Creating example DAGs for first-time users" dir=<HOME>/.config/dagu/dags
+time=<TS> level=INFO msg="Example DAGs created successfully. Check the web UI to explore them!"
+time=<TS> level=INFO msg="Step started" dag=triage run-id=<RUNID> step=fetch
+time=<TS> level=INFO msg="Step started" dag=triage run-id=<RUNID> step=grade
+time=<TS> level=INFO msg="Step started" dag=triage run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.grade.outputs.what_now} was left unchanged because steps.grade.outputs.what_now had no value when env.WHAT_NOW was evaluated. unknown steps.grade.outputs.what_now binding." dag=triage run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.grade.outputs.what_next} was left unchanged because steps.grade.outputs.what_next had no value when env.WHAT_NEXT was evaluated. unknown steps.grade.outputs.what_next binding." dag=triage run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.grade.outputs.where_start} was left unchanged because steps.grade.outputs.where_start had no value when env.WHERE_START was evaluated. unknown steps.grade.outputs.where_start binding." dag=triage run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.grade.outputs.reproduction} was left unchanged because steps.grade.outputs.reproduction had no value when env.REPRODUCTION was evaluated. unknown steps.grade.outputs.reproduction binding." dag=triage run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.grade.outputs.confidence} was left unchanged because steps.grade.outputs.confidence had no value when env.CONFIDENCE was evaluated. unknown steps.grade.outputs.confidence binding." dag=triage run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.grade.outputs.priority} was left unchanged because steps.grade.outputs.priority had no value when env.PRIORITY was evaluated. unknown steps.grade.outputs.priority binding." dag=triage run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.grade.outputs.questions} was left unchanged because steps.grade.outputs.questions had no value when env.QUESTIONS was evaluated. unknown steps.grade.outputs.questions binding." dag=triage run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.grade.outputs.summary} was left unchanged because steps.grade.outputs.summary had no value when env.SUMMARY was evaluated. unknown steps.grade.outputs.summary binding." dag=triage run-id=<RUNID> step=decide
+time=<TS> level=INFO msg="Dry-run completed" dag=triage run-id=<RUNID> params="[foundry=<ROOT> repo=<ROOT> issue=1]"
+Succeeded - <TS>
+
+dag: triage (<DUR>)
+├─log: <LOGFILE>
+│
+├─fetch [succeeded]
+│ 
+├─grade [succeeded]
+│ 
+└─decide [succeeded]
+  └─${params.foundry}/bin/foundry dispatch triage-decide
+
+Result: Succeeded
+[exit=0]
+
+$ dagu dry dagu/implement.yaml -- foundry=<ROOT> repo=<ROOT> issue=1
+time=<TS> level=INFO msg="Step started" dag=implement run-id=<RUNID> step=backpressure
+time=<TS> level=INFO msg="Step started" dag=implement run-id=<RUNID> step=claim
+time=<TS> level=INFO msg="Step started" dag=implement run-id=<RUNID> step=fetch
+time=<TS> level=INFO msg="Step started" dag=implement run-id=<RUNID> step=build
+time=<TS> level=INFO msg="Step started" dag=implement run-id=<RUNID> step=gates
+time=<TS> level=INFO msg="Step started" dag=implement run-id=<RUNID> step=verify
+time=<TS> level=INFO msg="Step started" dag=implement run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.verify.outputs.verdict} was left unchanged because steps.verify.outputs.verdict had no value when env.VERDICT was evaluated. unknown steps.verify.outputs.verdict binding." dag=implement run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.verify.outputs.proof} was left unchanged because steps.verify.outputs.proof had no value when env.PROOF was evaluated. unknown steps.verify.outputs.proof binding." dag=implement run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.verify.outputs.reasons} was left unchanged because steps.verify.outputs.reasons had no value when env.REASONS was evaluated. unknown steps.verify.outputs.reasons binding." dag=implement run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.verify.outputs.receipt} was left unchanged because steps.verify.outputs.receipt had no value when env.RECEIPT was evaluated. unknown steps.verify.outputs.receipt binding." dag=implement run-id=<RUNID> step=decide
+time=<TS> level=INFO msg="Dry-run completed" dag=implement run-id=<RUNID> params="[foundry=<ROOT> repo=<ROOT> issue=1 gates=<ROOT>/gates.conf stop_if=3]"
+Succeeded - <TS>
+
+dag: implement (<DUR>)
+├─log: <LOGFILE>
+│
+├─backpressure [succeeded]
+│ 
+├─claim [succeeded]
+│ └─${params.foundry}/bin/foundry dispatch claim
+│ 
+├─fetch [succeeded]
+│ 
+├─build [succeeded]
+│ 
+├─gates [succeeded]
+│ 
+├─verify [succeeded]
+│ 
+└─decide [succeeded]
+  └─${params.foundry}/bin/foundry dispatch open-pr
+
+Result: Succeeded
+[exit=0]
+
+$ dagu dry dagu/review.yaml -- foundry=<ROOT> repo=<ROOT> pr=1
+time=<TS> level=INFO msg="Step started" dag=review run-id=<RUNID> step=fetch
+time=<TS> level=INFO msg="Step started" dag=review run-id=<RUNID> step=judge
+time=<TS> level=INFO msg="Step started" dag=review run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.judge.outputs.verdict} was left unchanged because steps.judge.outputs.verdict had no value when env.VERDICT was evaluated. unknown steps.judge.outputs.verdict binding." dag=review run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.judge.outputs.summary} was left unchanged because steps.judge.outputs.summary had no value when env.SUMMARY was evaluated. unknown steps.judge.outputs.summary binding." dag=review run-id=<RUNID> step=decide
+time=<TS> level=WARN msg="${steps.judge.outputs.findings} was left unchanged because steps.judge.outputs.findings had no value when env.FINDINGS was evaluated. unknown steps.judge.outputs.findings binding." dag=review run-id=<RUNID> step=decide
+time=<TS> level=INFO msg="Dry-run completed" dag=review run-id=<RUNID> params="[foundry=<ROOT> repo=<ROOT> pr=1]"
+Succeeded - <TS>
+
+dag: review (<DUR>)
+├─log: <LOGFILE>
+│
+├─fetch [succeeded]
+│ 
+├─judge [succeeded]
+│ 
+└─decide [succeeded]
+  └─${params.foundry}/bin/foundry dispatch review-decide
+
+Result: Succeeded
+[exit=0]
+
+$ dagu dry dagu/report.yaml -- foundry=<ROOT> repo=<ROOT>
+time=<TS> level=INFO msg="Step started" dag=report run-id=<RUNID> step=report
+time=<TS> level=INFO msg="Dry-run completed" dag=report run-id=<RUNID> params="[foundry=<ROOT> repo=<ROOT>]"
+Succeeded - <TS>
+
+dag: report (<DUR>)
+├─log: <LOGFILE>
+│
+└─report [succeeded]
+  └─${params.foundry}/bin/foundry dispatch report
+
+Result: Succeeded
+[exit=0]
+

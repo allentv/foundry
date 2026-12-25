@@ -1,0 +1,31 @@
+$ ./bin/foundry doctor
+ok   : omp on PATH (/usr/local/bin/omp)
+ok   : dagu on PATH (/usr/local/bin/dagu)
+ok   : gh on PATH
+FAIL : gh authenticated
+       fix: gh auth login
+ok   : exists: policy/CHARTER.md
+ok   : exists: policy/TRUST.md
+ok   : exists: gates.conf
+ok   : exists: extension/index.ts
+ok   : exists: dagu/triage.yaml
+ok   : exists: dagu/implement.yaml
+ok   : exists: dagu/review.yaml
+ok   : exists: dagu/report.yaml
+ok   : exists: dagu/rubrics/triage.md
+ok   : exists: dagu/rubrics/verify.md
+ok   : exists: dagu/rubrics/review.md
+ok   : exists: dagu/prompts/implement.md
+ok   : exists: webui/dist/index.html
+ok   : exists: bin/foundry
+ok   : charter has '## Protected paths'
+ok   : register has '## Assumptions'
+note : FOUNDRY_CHARTER unset (charter gate inert outside workflows)
+
+doctor: problems found
+
+checkout: <ROOT>
+config  : <HOME>/.config/foundry/gates.conf (per-target: <repo-basename>.conf)
+state   : <repo>-foundry/ next to each target checkout
+[exit=1]
+

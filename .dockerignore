@@ -1,0 +1,11 @@
+# e2e sandbox build context: the image needs only webui manifests (store
+# bake) — the repo itself is bind-mounted at run time, never copied.
+.git
+bin/
+foundry
+.gh-empty/
+.foundry/
+.worktrees/
+.dagu/
+**/node_modules/
+*.log

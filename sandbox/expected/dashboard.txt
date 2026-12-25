@@ -1,0 +1,36 @@
+server: http://127.0.0.1:7417
+
+GET / -> 200
+body: <!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Factory board</title>
+    <script type="module" crossorigin src="./assets/index-BU1p41hg.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D3ViOj1p.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+
+GET /api/board -> 500
+body: board: sandbox-e2e/scratch issue list: gh issue list --state all --limit 200 --json number,title,body,labels,state,closedAt: exit 4: To get started with GitHub CLI, please run:  gh auth login
+Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.
+
+POST /api/board/actions/frobnicate {"target":"sandbox-e2e/scratch#1"} -> 404
+body: {"error":"unknown action: frobnicate"}
+
+POST /api/board/actions/requeue {"target":"nobody/nothing#7"} -> 409
+body: {"error":"target nobody/nothing is not configured for this dashboard"}
+
+POST /api/board/actions/requeue {"target":"badtarget"} -> 409
+body: {"error":"malformed target \"badtarget\": want owner/repo#N"}
+
+POST /api/board/actions/retriage not json -> 400
+body: {"error":"malformed body: want {\"target\": \"owner/repo#N\"}"}
+
+GET /api/board/actions/requeue -> 405
+body: {"error":"actions accept POST only"}
+

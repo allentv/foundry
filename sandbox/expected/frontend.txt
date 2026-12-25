@@ -1,0 +1,3 @@
+$ pnpm install --frozen-lockfile --offline [exit=0]
+$ pnpm build [exit=0]
+dist freshness: fresh
