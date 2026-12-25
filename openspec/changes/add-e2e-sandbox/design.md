@@ -140,6 +140,13 @@ check-pins pairs, and the doc sections; no product code touched.
   provisioned for this checkout is `allentv/foundry-sandbox-e2e`
   (private; dependency-free npm target with deterministic gates) —
   created by the maintainer's session, never by the harness at run time.
+- **Mutation matrix run post-implementation.** Each check's comparison
+  was mutation-proven individually (expected-text mutation, an
+  exit-code-only mutation, a product-side usage-text edit caught by
+  `guards`, and a stale `webui/dist` caught twice — by `frontend` and by
+  `dashboard`, which pins the page body). The one gap found: dropping a
+  name from `CHECKS` left the suite green with its expected file
+  silently uncovered — closed by an expected-file coverage guard.
 
 ## Open Questions
 
