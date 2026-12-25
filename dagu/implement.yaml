@@ -109,7 +109,8 @@ steps:
         verdict: { type: string, enum: [approve, reject] }
         proof: { type: string }
         reasons: { type: string }
-      required: [verdict, proof, reasons]
+        receipt: { type: string }
+      required: [verdict, proof, reasons, receipt]
 
   - id: decide
     depends: verify
@@ -119,4 +120,5 @@ steps:
       - VERDICT=${steps.verify.outputs.verdict}
       - PROOF=${steps.verify.outputs.proof}
       - REASONS=${steps.verify.outputs.reasons}
+      - RECEIPT=${steps.verify.outputs.receipt}
     run: '${params.foundry}/bin/foundry dispatch open-pr'
