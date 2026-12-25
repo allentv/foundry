@@ -25,7 +25,7 @@
 
 ## 3. Docs
 
-- [ ] 3.1 AGENTS.md: lead "Verify before you claim done" with
+- [x] 3.1 AGENTS.md: lead "Verify before you claim done" with
       `mise run verify`, keep the raw command block beneath it as the
       no-mise fallback; README: dev notes with `mise install` and the task
       table — verify greps hit and every task named in the docs exists in
@@ -33,11 +33,11 @@
 
 ## 4. Pin agreement and verification
 
-- [ ] 4.1 Verify version agreement across the three pin sources: mise's
+- [x] 4.1 Verify version agreement across the three pin sources: mise's
       `golangci-lint` == CI action version in `.github/workflows/`, mise's
       `dagu` == `DAGU_VERSION` in `install.sh` — script the comparison so
       it is re-runnable, and fix any mismatch
-- [ ] 4.2 Full verification: `gofmt -l .` empty, `go vet ./...` clean,
+- [x] 4.2 Full verification: `gofmt -l .` empty, `go vet ./...` clean,
       `go test -count=1 ./...` green, `golangci-lint run` exit 0,
       `mise run verify` exit 0, `./bin/foundry doctor` passes — verify all
       green

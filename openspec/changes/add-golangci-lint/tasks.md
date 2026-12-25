@@ -27,13 +27,13 @@
 
 ## 4. Docs
 
-- [ ] 4.1 Add `golangci-lint run` to AGENTS.md's "Verify before you claim
+- [x] 4.1 Add `golangci-lint run` to AGENTS.md's "Verify before you claim
       done" list with the pinned install line, and a short dev note to
       README — verify both greps hit and name the same pinned version as CI
 
 ## 5. Verification
 
-- [ ] 5.1 Run the full suite: `gofmt -l .` empty, `go vet ./...` clean,
+- [x] 5.1 Run the full suite: `gofmt -l .` empty, `go vet ./...` clean,
       `go test -count=1 ./...` green, `golangci-lint run` exit 0,
       `golangci-lint config verify` pass, `./bin/foundry doctor` passes —
       verify all green
