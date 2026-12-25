@@ -1,7 +1,8 @@
-// Package execx provides the process-execution seam shared by the cli and
-// dispatch command packages. ExecInherit and Capture are package-level
-// function variables so tests swap them for recorders/fakes without PATH
-// stubbing (design decision #4).
+// Package execx provides the process-execution seam shared by the cli,
+// dispatch, and board command packages. ExecInherit, Capture, and Start
+// are package-level function variables so tests swap them for
+// recorders/fakes without PATH stubbing (design decision #4; Start added
+// by openspec change add-board-actions).
 package execx
 
 import (

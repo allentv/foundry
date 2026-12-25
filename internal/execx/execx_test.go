@@ -1,8 +1,11 @@
 package execx
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Recorder captures forwarded arguments; installed as the seam and restored
@@ -94,5 +97,29 @@ func TestEnvOr(t *testing.T) {
 	}
 	if got := EnvOr("EXECX_OR_MISSING", "def"); got != "def" {
 		t.Fatalf("EnvOr missing = %q", got)
+	}
+}
+
+// Task 1.1 — Start is detached and non-blocking: it returns long before
+// the child exits, and the child's output lands in the log file.
+func TestStartReturnsWithoutWaitingAndCapturesOutput(t *testing.T) {
+	logFile := filepath.Join(t.TempDir(), "spawn.log")
+	start := time.Now()
+	if err := Start("", "sh", logFile, "-c", "sleep 1; echo started"); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	if waited := time.Since(start); waited >= 900*time.Millisecond {
+		t.Fatalf("Start blocked for %v — it must return as soon as the process is started", waited)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		out, err := os.ReadFile(logFile)
+		if err == nil && strings.Contains(string(out), "started") {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("captured output never appeared: %q (err=%v)", out, err)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
