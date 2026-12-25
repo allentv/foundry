@@ -62,9 +62,9 @@
 
 ## 5. Release
 
-- [ ] 5.1 Tag `v0.3.0` and verify the release workflow succeeds with four
+- [x] 5.1 Tag `v0.3.0` and verify the release workflow succeeds with four
       platform assets
-- [ ] 5.2 Run a fresh install resolving the latest release and verify
+- [x] 5.2 Run a fresh install resolving the latest release and verify
       `version` reports `v0.3.0`, doctor passes, `dashboard` with no args
       prints usage and exits non-zero, and `implement --dry` still works
 
