@@ -1,0 +1,92 @@
+# Pinned project tools + task runners for foundry.
+# Tasks are thin execs of the raw commands AGENTS.md documents
+# ("Verify before you claim done"); the prose block stays the source of truth.
+
+[tools]
+go = "1.26"              # toolchain; go.mod stays untouched (binaries, not module deps)
+golangci-lint = "2.16.0" # must equal the `version:` pin in .github/workflows (see check-pins)
+dagu = "2.31.1"          # must equal DAGU_VERSION in install.sh (see check-pins)
+node = "22"
+pnpm = "12"
+
+[tasks.build]
+description = "go build -o bin/foundry ./cmd/foundry"
+run = "go build -o bin/foundry ./cmd/foundry"
+
+[tasks.fmt]
+description = "gofmt gate: plain `gofmt -l .` always exits 0, so this captures its output and fails (printing offenders) when non-empty"
+run = '''files="$(gofmt -l .)"; [ -z "$files" ] || { printf 'gofmt would rewrite:\n%s\n' "$files"; exit 1; }'''
+
+[tasks.vet]
+description = "go vet ./..."
+run = "go vet ./..."
+
+[tasks.test]
+description = "go test -count=1 ./..."
+run = "go test -count=1 ./..."
+
+[tasks.lint]
+description = "golangci-lint run ./..."
+run = "golangci-lint run ./..."
+
+[tasks.verify]
+description = "Full gate in AGENTS order: fmt -> vet -> test -> lint, failing fast (mise run-array executes steps sequentially and stops at the first failure)"
+run = ["mise run fmt", "mise run vet", "mise run test", "mise run lint"]
+
+[tasks.doctor]
+description = "Build the binary, then run foundry doctor"
+run = "go build -o bin/foundry ./cmd/foundry && ./bin/foundry doctor"
+
+[tasks.dagu-dry]
+description = "dagu dry-run of the four workflows (AGENTS.md invocations, verbatim)"
+run = [
+  "dagu dry dagu/triage.yaml -- foundry=$PWD repo=$PWD issue=1",
+  "dagu dry dagu/implement.yaml -- foundry=$PWD repo=$PWD issue=1",
+  "dagu dry dagu/review.yaml -- foundry=$PWD repo=$PWD pr=1",
+  "dagu dry dagu/report.yaml -- foundry=$PWD repo=$PWD",
+]
+
+[tasks.check-pins]
+description = "Assert .mise.toml pins match .github/workflows lint pins and install.sh DAGU_VERSION; non-zero on any mismatch or missing pattern"
+run = '''
+fail=0
+err() { printf 'check-pins: FAIL: %s\n' "$*" >&2; fail=1; }
+
+mise_gcl=$(sed -n 's/^golangci-lint[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' .mise.toml | head -n1)
+mise_dagu=$(sed -n 's/^dagu[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' .mise.toml | head -n1)
+[ -n "$mise_gcl" ] || err ".mise.toml: no golangci-lint pin found in [tools]"
+[ -n "$mise_dagu" ] || err ".mise.toml: no dagu pin found in [tools]"
+
+for wf in .github/workflows/lint.yml .github/workflows/release.yml; do
+  if [ ! -f "$wf" ]; then
+    err "$wf: workflow file not found"
+    continue
+  fi
+  wf_ver=$(sed -n 's/^[[:space:]]*version:[[:space:]]*"\{0,1\}v\{0,1\}\([0-9][^"[:space:]]*\).*/\1/p' "$wf" | head -n1)
+  if [ -z "$wf_ver" ]; then
+    err "$wf: no golangci-lint 'version:' pin found"
+  elif [ -n "$mise_gcl" ] && [ "$wf_ver" != "$mise_gcl" ]; then
+    err "$wf pins '$wf_ver' but .mise.toml pins '$mise_gcl'"
+  else
+    printf 'check-pins: %s golangci-lint %s == .mise.toml\n' "$wf" "$wf_ver"
+  fi
+done
+
+if [ ! -f install.sh ]; then
+  err "install.sh: not found"
+else
+  install_dagu=$(grep -m1 '^DAGU_VERSION=' install.sh | grep -o '[0-9][0-9.]*' | tail -n1)
+  if [ -z "$install_dagu" ]; then
+    err "install.sh: DAGU_VERSION default not found"
+  elif [ -n "$mise_dagu" ] && [ "$install_dagu" != "$mise_dagu" ]; then
+    err "install.sh DAGU_VERSION '$install_dagu' != .mise.toml dagu '$mise_dagu'"
+  else
+    printf 'check-pins: install.sh dagu %s == .mise.toml\n' "$install_dagu"
+  fi
+fi
+
+if [ "$fail" -eq 0 ]; then
+  echo "check-pins: OK"
+fi
+exit "$fail"
+'''
