@@ -76,10 +76,27 @@ never writes into a target checkout, draft PRs only — humans merge.
 
 ## Verify before you claim done
 
+Project tools come from `.mise.toml`: `mise install` pins go 1.26,
+golangci-lint 2.16.0, dagu 2.31.1, node 22, and pnpm 12. With mise on
+the machine, one command is the whole gate — fmt → vet → test → lint,
+failing fast:
+
+```sh
+mise run verify
+```
+
+Every task (`build`, `fmt`, `vet`, `test`, `lint`, `verify`, `doctor`,
+`dagu-dry`, `check-pins`) execs a raw command from the block below; on a
+machine without mise, run that block directly instead. golangci-lint is
+pinned v2.16.0 — the same version CI pins — installable with
+`go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0`
+(`go.mod` untouched):
+
 ```sh
 gofmt -l .                  # empty
 go vet ./...
-go test ./...                # no skips; real-git tests need git on PATH
+go test -count=1 ./...       # no skips; real-git tests need git on PATH
+golangci-lint run ./...      # v2.16.0 — the same pin as CI
 go build -o bin/foundry ./cmd/foundry
 ./bin/foundry doctor
 dagu dry dagu/triage.yaml    -- foundry=$PWD repo=$PWD issue=1
@@ -88,9 +105,12 @@ dagu dry dagu/review.yaml    -- foundry=$PWD repo=$PWD pr=1
 dagu dry dagu/report.yaml    -- foundry=$PWD repo=$PWD
 ```
 
-CI runs `go vet` + `go test` on tag builds; a green local run is the
-expected state before any push. If a check fails because of a file outside
-your change's package, re-scope your check before suspecting the file.
+CI runs `go vet`, `go test`, and pinned golangci-lint
+(`golangci/golangci-lint-action@v9`, `version: v2.16.0`) on tag builds,
+plus a lint workflow on every push and PR to `main`. A green local run is
+the expected state before any push. If a check fails because of a file
+outside your change's package, re-scope your check before suspecting the
+file.
 
 ## Not in this repo
 

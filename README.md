@@ -28,6 +28,8 @@ foundry/
 │   ├── dispatch/             # workflow commands (claim, gate, triage-decide, …)
 │   └── execx/                # injectable process-runner seam (testability)
 ├── bin/foundry               # built binary (gitignored: installer or go build)
+├── .golangci.yml             # golangci-lint v2 config (default linter set)
+├── .mise.toml                # pinned tools + task runners (mise install, mise run …)
 ├── gates.conf                # deterministic checks for the target (foundry, never the target's)
 ├── dagu/                     # workflows + their prompt files (dagu requires
 │   │                         # prompt paths literal & DAG-dir-local — no `..`)
@@ -41,7 +43,7 @@ foundry/
 ├── extension/index.ts        # in-session charter gate, loaded via omp --extension
 ├── templates/                # issue body template (never installed into a target)
 ├── openspec/                 # spec-driven change artifacts
-└── .github/workflows/        # release: vet + test + 4-platform binaries
+└── .github/workflows/        # lint: pinned golangci-lint on push/PR; release: vet + test + 4-platform binaries
 ```
 
 ## Install (single command)
@@ -71,9 +73,34 @@ curl -fsSL https://raw.githubusercontent.com/allentv/foundry/v0.2.0/install.sh \
 
 Relocate the checkout/link with `FOUNDRY_HOME` / `FOUNDRY_BIN`.
 
+## Development
+
 Developers: clone the repo, `go build -o bin/foundry ./cmd/foundry`, then run
 `./bin/foundry doctor` — same CLI, no install needed. `allentv-foundry
 upgrade` refreshes an installed checkout (source installs rebuild).
+
+Tooling is pinned in `.mise.toml`: `mise install` provisions go 1.26,
+golangci-lint 2.16.0, dagu 2.31.1, node 22, and pnpm 12 at exactly those
+versions. Each task is a thin exec of a raw command documented in
+`AGENTS.md`, so nothing here requires mise.
+
+| Task | Runs |
+| --- | --- |
+| `mise run build` | `go build -o bin/foundry ./cmd/foundry` |
+| `mise run fmt` | `gofmt -l .` — non-empty output fails the gate |
+| `mise run vet` | `go vet ./...` |
+| `mise run test` | `go test -count=1 ./...` |
+| `mise run lint` | `golangci-lint run ./...` |
+| `mise run verify` | fmt → vet → test → lint, failing fast (the full gate) |
+| `mise run doctor` | build, then `./bin/foundry doctor` |
+| `mise run dagu-dry` | `dagu dry` over the four workflows |
+| `mise run check-pins` | assert `.mise.toml` pins match CI and `install.sh` |
+
+The linter is **golangci-lint** (`.golangci.yml`, default linter set),
+pinned v2.16.0 — the same version CI pins. CI gates every push and PR to
+`main` with it; tag builds also run `go vet` and `go test` before a
+release, so a green `mise run verify` locally is the expected state
+before any push.
 
 ## Where everything lives
 
