@@ -6,6 +6,13 @@
 set -u
 
 self=$0
+# The dir this command was invoked from (the installer puts dagu beside the
+# link there). Only meaningful when $0 carries a path — a bare name was found
+# through PATH, so its dir is already there.
+invoked_dir=""
+case $0 in
+  */*) invoked_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) ;;
+esac
 while [ -L "$self" ]; do
   target=$(readlink "$self")
   case $target in
@@ -15,16 +22,18 @@ while [ -L "$self" ]; do
 done
 root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd)
 
-# The installer puts dagu next to this link; make it reachable even when the
-# invoking shell has not added that dir to PATH yet.
+# Make dagu reachable even when the invoking shell has not added the right
+# bin dir to PATH yet: both the invoked dir (link + dagu live there) and the
+# resolved checkout's bin/.
 bindir=$(dirname -- "$self")
-case ":$PATH:" in
-  *":$bindir:"*) ;;
-  *)
-    PATH="$bindir:$PATH"
-    export PATH
-    ;;
-esac
+for d in "$invoked_dir" "$bindir"; do
+  [ -n "$d" ] || continue
+  case ":$PATH:" in
+    *":$d:"*) ;;
+    *) PATH="$d:$PATH" ;;
+  esac
+done
+export PATH
 
 usage() {
   cat <<'EOF'

@@ -17,11 +17,11 @@ cd "$root" || exit 1
 mkdir -p .gh-empty
 
 command -v omp >/dev/null 2>&1 && ok "omp on PATH ($(command -v omp))" \
-  || bad "omp on PATH" "install oh-my-pi and ensure its bin dir is on PATH"
+  || bad "omp on PATH" "curl -fsSL https://omp.sh/install | sh"
 command -v dagu >/dev/null 2>&1 && ok "dagu on PATH ($(command -v dagu))" \
-  || bad "dagu on PATH" "npm install -g dagu  (or see https://docs.dagu.sh/getting-started/installation)"
+  || bad "dagu on PATH" "re-run foundry's install.sh, or install the release binary: https://docs.dagu.sh/getting-started/installation (NOT npm — it ships an incompatible v1)"
 command -v gh >/dev/null 2>&1 && ok "gh on PATH" \
-  || bad "gh on PATH" "install the GitHub CLI"
+  || bad "gh on PATH" "install https://cli.github.com/ then run: gh auth login"
 if command -v gh >/dev/null 2>&1; then
   gh auth status >/dev/null 2>&1 && ok "gh authenticated" \
     || bad "gh authenticated" "gh auth login"
