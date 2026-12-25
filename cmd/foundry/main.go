@@ -2,17 +2,19 @@
 //
 // One binary, two audiences:
 //
-//   - users:      allentv-foundry <issue|triage|implement|review|report|doctor|upgrade|version|help>
+//   - users:      allentv-foundry <issue|triage|implement|review|report|dashboard|doctor|upgrade|version|help>
 //   - workflows:  foundry dispatch <claim|gate|triage-decide|open-pr|review-decide|report>
 //
 // Command packages own their inventories (init() self-registration inside
-// internal/cli and internal/dispatch) so the two namespaces stay disjoint.
+// internal/cli, internal/dispatch, and internal/board) so the namespaces
+// stay disjoint.
 package main
 
 import (
 	"fmt"
 	"os"
 
+	"github.com/allentv/foundry/internal/board"
 	"github.com/allentv/foundry/internal/cli"
 	"github.com/allentv/foundry/internal/dispatch"
 )
@@ -47,6 +49,10 @@ func run(args []string) int {
 
 	fn, ok := cli.Commands[args[0]]
 	if !ok {
+		// The third disjoint registry: the read-only task board.
+		if boardFn, ok := board.Commands[args[0]]; ok {
+			return boardFn(args[1:])
+		}
 		cli.Usage()
 		fmt.Fprintf(os.Stderr, "allentv-foundry: unknown command: %s\n", args[0])
 		return 1

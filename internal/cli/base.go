@@ -33,6 +33,7 @@ Usage:
   allentv-foundry implement <repo> <issue>     claim -> build -> gates -> verify -> draft PR
   allentv-foundry review    <repo> <pr>        cold review of one pull request
   allentv-foundry report    <repo>             in-flight queue, review backlog, worktrees
+  allentv-foundry dashboard <repo>...          read-only task board at http://127.0.0.1:7417
   allentv-foundry upgrade                      update the foundry checkout
   allentv-foundry help | version
 

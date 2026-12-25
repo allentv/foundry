@@ -1,0 +1,154 @@
+package board
+
+import (
+	"encoding/json"
+	"net/http"
+	"sort"
+	"strconv"
+
+	"github.com/allentv/foundry/webui"
+)
+
+// CollectFunc gathers the factory state of the configured targets.
+// Production wires CollectAll; tests inject a fixture collector so the
+// handlers run through httptest with zero I/O.
+type CollectFunc func(targets []Target) ([]TargetState, error)
+
+// server serves the board's two routes: the JSON projection at /api/board
+// and the embedded UI at / (and /index.html), 404 elsewhere. It holds no
+// engine state, exposes no mutating endpoint, and reaches GitHub/git only
+// through the collectors' read-only allowlist.
+type server struct {
+	targets []Target
+	collect CollectFunc
+}
+
+// newServer builds the handler around the given targets and collector.
+func newServer(targets []Target, collect CollectFunc) *server {
+	return &server{targets: targets, collect: collect}
+}
+
+// handler returns the server's route mux.
+func (s *server) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/board", s.handleBoard)
+	mux.HandleFunc("/", s.handleIndex)
+	return mux
+}
+
+// The /api/board wire shape (pinned contract): columns in display order,
+// then tasks carrying identity, title, column, progress, and their drawer
+// children. Every key is factory vocabulary — nothing engine-derived is
+// ever marshaled here.
+type wireBoard struct {
+	Columns []string   `json:"columns"`
+	Tasks   []wireTask `json:"tasks"`
+}
+
+// wireTask is one board card. The card's board tier is id/title/column/
+// progress; children (with park reasons and receipts) feed the drawer.
+type wireTask struct {
+	ID       string      `json:"id"`
+	Title    string      `json:"title"`
+	Column   Column      `json:"column"`
+	Progress Progress    `json:"progress"`
+	Children []wireChild `json:"children"`
+}
+
+// wireChild is one drawer row. Keys are always present: parkReasons is an
+// array (empty when not parked) and receipt a string (empty when none).
+type wireChild struct {
+	ID          string   `json:"id"`
+	Repo        string   `json:"repo"`
+	Title       string   `json:"title"`
+	Column      Column   `json:"column"`
+	ParkReasons []string `json:"parkReasons"`
+	Receipt     string   `json:"receipt"`
+}
+
+// handleBoard serves the JSON board: columns in display order, tasks
+// sorted by column display order then id so the response is deterministic.
+func (s *server) handleBoard(w http.ResponseWriter, r *http.Request) {
+	states, err := s.collect(s.targets)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	// json.Marshal's default HTML escaping is required here: titles are
+	// untrusted text and must reach the browser escaped, never as markup.
+	body, err := json.Marshal(buildBoard(states))
+	if err != nil {
+		http.Error(w, "allentv-foundry: cannot encode board", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	_, _ = w.Write(body)
+}
+
+// handleIndex serves the embedded single-page UI at / and /index.html;
+// every other path falls through to a 404 (no other routes are required).
+func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" && r.URL.Path != "/index.html" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write(webui.IndexHTML)
+}
+
+// buildBoard projects collected state into the wire payload: columns from
+// ColumnOrder, tasks ordered by column display order then id.
+func buildBoard(states []TargetState) wireBoard {
+	cols := ColumnOrder()
+	columns := make([]string, len(cols))
+	for i, c := range cols {
+		columns[i] = string(c)
+	}
+
+	tasks := Aggregate(states, ParseBindings(states))
+	sort.SliceStable(tasks, func(i, j int) bool {
+		ri, rj := columnRank[tasks[i].Column], columnRank[tasks[j].Column]
+		if ri != rj {
+			return ri < rj
+		}
+		return taskID(tasks[i]) < taskID(tasks[j])
+	})
+
+	out := wireBoard{Columns: columns, Tasks: make([]wireTask, 0, len(tasks))}
+	for _, t := range tasks {
+		out.Tasks = append(out.Tasks, wireTask{
+			ID:       taskID(t),
+			Title:    t.Title,
+			Column:   t.Column,
+			Progress: t.Progress,
+			Children: wireChildren(t.Children),
+		})
+	}
+	return out
+}
+
+// taskID is a card's identity: the root issue's owner/repo#N ref.
+func taskID(t Task) string {
+	return IssueRef{Repo: t.Repo, Number: t.Number}.String()
+}
+
+// wireChildren shapes the drawer rows: the child's identity is its issue
+// number ref ("#N") shown beside its home repo.
+func wireChildren(children []Child) []wireChild {
+	out := make([]wireChild, 0, len(children))
+	for _, c := range children {
+		reasons := c.ParkReasons
+		if reasons == nil {
+			reasons = []string{}
+		}
+		out = append(out, wireChild{
+			ID:          "#" + strconv.Itoa(c.Number),
+			Repo:        c.Repo,
+			Title:       c.Title,
+			Column:      c.Column,
+			ParkReasons: reasons,
+			Receipt:     c.Receipt,
+		})
+	}
+	return out
+}
