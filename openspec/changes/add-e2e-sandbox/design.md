@@ -113,9 +113,31 @@ scope for v1. See proposal.md for motivation.
 **Rollback:** purely additive — delete `sandbox/`, two mise tasks, the
 check-pins pairs, and the doc sections; no product code touched.
 
+## Implementation findings (recorded during build)
+
+- **"Read route 200" = `GET /`.** The board's JSON route is gh-dependent:
+  offline, `GET /api/board` deterministically returns 500 with gh's
+  no-credential error. The suite pins `GET /` → 200 (the embedded bundle
+  read route) **and** `/api/board` → 500 with that exact body, so the
+  refusal is asserted rather than hidden. The action refusal ladder runs
+  exactly as specified (404 / 409 ×2 / 400 / 405).
+- **`doctor` exits 1 offline by construction.** Everything passes except
+  `gh authenticated`, which cannot pass with zero credentials — the
+  expected file pins that FAIL line as the honest credential-free state.
+- **pnpm 12 needs a baked metadata mirror, not just the store.** Its
+  supply-chain policy check resolves registry metadata offline
+  (`ERR_PNPM_NO_OFFLINE_META`), so the image bakes both `/pnpm-store` and
+  `/pnpm-cache` (both outside `$HOME`, a fresh `/tmp` at runtime);
+  `run.sh` passes both `--store-dir` and `--cache-dir`.
+- **Blessing stores normalized output.** Expected files must not embed
+  the per-run work dir; `--bless` writes post-normalization text, and
+  `normalize` fails hard on a sed error (an earlier silent-empty-output
+  bug produced false greens — the mutation test exists because of it).
+
 ## Open Questions
 
 - Should the offline suite eventually run in CI (docker-in-CI)? —
   follow-up change once it has burned a few manual cycles.
-- Blessing workflow ergonomics: is `--bless` per-file or whole-suite?
-  Decide against the first real divergence in implementation.
+- Blessing workflow ergonomics: **resolved** — whole-suite `--bless`
+  (all five files regenerate in seconds; per-file selection never proved
+  necessary against the first real divergence).

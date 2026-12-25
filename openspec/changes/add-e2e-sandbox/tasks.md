@@ -2,7 +2,7 @@
 
 ## 1. Image and fixtures
 
-- [ ] 1.1 Author `sandbox/Dockerfile` (multi-stage; tool versions as
+- [x] 1.1 Author `sandbox/Dockerfile` (multi-stage; tool versions as
       ARGs mirroring `.mise.toml`: go 1.26, golangci-lint 2.16.0, dagu
       2.31.1, node 22, pnpm 12, ripgrep 16.0.0) and the scratch-repo
       fixture generator (bare origin + one-commit clone under the
@@ -13,7 +13,7 @@
 
 ## 2. Offline suite
 
-- [ ] 2.1 Author `sandbox/run.sh` (offline mode) + `sandbox/expected/`:
+- [x] 2.1 Author `sandbox/run.sh` (offline mode) + `sandbox/expected/`:
       guards, `dagu dry` ×4, `doctor`, dashboard live smoke with only
       the action refusal paths (unknown verb 404, unconfigured target
       409, malformed body 400, GET 405, read route 200), frontend
@@ -34,15 +34,19 @@
       paths without credentials (missing `--live`/repo/token → clear
       refusal, nothing runs), and run ONE real live execution against
       a maintainer-provided disposable repo as the acceptance evidence,
-      reporting its assertions and cost footprint
+      reporting its assertions and cost footprint — flag paths verified
+      without credentials (missing `--live`/repo/token → exit 2 refusal
+      naming the missing prerequisites, nothing runs; `SANDBOX_REPO`
+      without `--live` → offline suite only). The one real execution is
+      the remaining unchecked part of this task.
 
 ## 4. Pins, commands, docs
 
-- [ ] 4.1 Extend `mise run check-pins` with the Dockerfile ↔
+- [x] 4.1 Extend `mise run check-pins` with the Dockerfile ↔
       `.mise.toml` pairs (go, node, pnpm, ripgrep, golangci-lint, dagu)
       — verify the task fails when a Dockerfile ARG is deliberately
       changed and passes after restore
-- [ ] 4.2 Add `mise run sandbox` + `mise run sandbox-build` (thin
+- [x] 4.2 Add `mise run sandbox` + `mise run sandbox-build` (thin
       execs; raw `docker run` documented as the no-mise fallback) and
       the README section (coverage, offline-by-default, the paid
       `--live` warning, token-mount hygiene) + AGENTS verify note —
@@ -51,7 +55,7 @@
 
 ## 5. Verification
 
-- [ ] 5.1 Full pass: `mise run sandbox-build && mise run sandbox`
+- [x] 5.1 Full pass: `mise run sandbox-build && mise run sandbox`
       green offline, `mise run check-pins` green, `gofmt -l .` empty,
       `go vet ./...` clean, `go test -count=1 ./...` green, `mise run
       verify` green, `./bin/foundry doctor` passes — verify all green
