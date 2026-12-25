@@ -1,9 +1,12 @@
 # foundry
 
-A local-first software factory: **dagu is the clock and state machine, omp is
-the worker and reviewer, and plain scripts decide everything that matters.**
-No queue service, no database, no merge automation — GitHub carries the
-output (branches, draft PRs, labels) and a human merges.
+A local-first software factory built **for the omp harness**: dagu is the
+clock and state machine, **omp is the worker and reviewer**, and plain
+scripts decide everything that matters. Every agent step runs `provider: omp`
+(headless `omp -p`, with the charter gate loaded via `--extension`) — other
+coding-agent harnesses are not supported. No queue service, no database, no
+merge automation — GitHub carries the output (branches, draft PRs, labels)
+and a human merges.
 
 **The target repository is never modified by setup.** Foundry is an
 independent piece of software that operates on a checkout from the outside:
@@ -44,8 +47,9 @@ The installer clones foundry to `~/.local/share/foundry`, links
 when missing (never npm — it ships an incompatible v1), then runs
 `allentv-foundry doctor`.
 
-Prerequisites it verifies with fix lines: `git` (needed to install), `omp`
-(`curl -fsSL https://omp.sh/install | sh`), `gh` (`gh auth login`).
+Prerequisites it verifies with fix lines: `git` (needed to install), **the
+omp harness** (`curl -fsSL https://omp.sh/install | sh` — foundry runs on
+nothing else), `gh` (`gh auth login`).
 
 Pinned release install (script *and* checkout at the tag):
 
