@@ -9,6 +9,11 @@ Fail direction: charter configured but unreadable, unparsable, or missing the
 section below ⇒ **every write is blocked** (fail-closed on misconfiguration,
 never silent-permissive). Charter unset ⇒ the extension is inert.
 
+The factory itself lives outside the target repository: state and worktrees
+in a sibling `<repo>-foundry/` directory, gate config in the foundry checkout.
+No setup writes into the target's working tree — the charter defines what an
+agent session may touch *inside* it.
+
 ## Protected paths
 
 Bullets are path prefixes relative to the target repo root, resolved through
@@ -17,7 +22,6 @@ that file. Remove a bullet only when you intend the factory to edit there.
 
 - .github/
 - .git/
-- .foundry/
 - AGENTS.md
 - CLAUDE.md
 

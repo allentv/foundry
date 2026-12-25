@@ -15,7 +15,11 @@
 # current directory. Blank lines and `#` comments are skipped.
 set -u
 
-conf="${FOUNDRY_GATES_CONF:-.foundry/gates.conf}"
+if [ -z "${FOUNDRY_GATES_CONF:-}" ]; then
+  echo "FOUNDRY_GATE: MISCONFIGURED FOUNDRY_GATES_CONF not set (path to the checks conf — kept outside the target repo, e.g. foundry/gates.conf)"
+  exit 2
+fi
+conf="$FOUNDRY_GATES_CONF"
 
 if [ ! -f "$conf" ]; then
   echo "FOUNDRY_GATE: MISCONFIGURED missing=$conf"
