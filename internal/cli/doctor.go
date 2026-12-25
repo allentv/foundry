@@ -33,7 +33,7 @@ var requiredFiles = []string{
 	"dagu/rubrics/verify.md",
 	"dagu/rubrics/review.md",
 	"dagu/prompts/implement.md",
-	"webui/index.html",
+	"webui/dist/index.html",
 	"bin/foundry",
 }
 
