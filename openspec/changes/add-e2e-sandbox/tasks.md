@@ -37,7 +37,9 @@
       reporting its assertions and cost footprint — flag paths verified
       without credentials (missing `--live`/repo/token → exit 2 refusal
       naming the missing prerequisites, nothing runs; `SANDBOX_REPO`
-      without `--live` → offline suite only). The one real execution is
+      without `--live` → offline suite only). Disposable repo
+      provisioned: `allentv/foundry-sandbox-e2e` (private; dependency-free
+      npm target with deterministic gates). The one real execution is
       the remaining unchecked part of this task.
 
 ## 4. Pins, commands, docs

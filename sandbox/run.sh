@@ -116,6 +116,14 @@ live_gate() {
     return 0
   fi
 
+  # Maintainer-provisioned target: the environment wins; otherwise read
+  # ONLY the SANDBOX_REPO= line of the committed sandbox/live.env.
+  # Credentials never come from files.
+  if [ -z "${SANDBOX_REPO:-}" ] && [ -f "$SANDBOX/live.env" ]; then
+    SANDBOX_REPO="$(sed -n 's/^SANDBOX_REPO=//p' "$SANDBOX/live.env" | head -n1 | tr -d '[:space:]')"
+    export SANDBOX_REPO
+  fi
+
   local missing=""
   [ -n "${SANDBOX_REPO:-}" ] || missing="$missing SANDBOX_REPO=owner/name"
   local have_token=0

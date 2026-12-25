@@ -76,10 +76,14 @@ own**: clone → `foundry issue` → `triage` → `implement` (this launches
 - exactly one review verdict label (`factory-approved` or
   `factory-request-changes`).
 
-Double opt-in: `--live` **and** `SANDBOX_REPO=owner/name` must both be
-present, credentials must be mountable, and the printed plan (including
-the paid-`omp` warning) is confirmed interactively —
-`SANDBOX_ASSUME_YES=1` skips the pause for scripted use. Missing any
+Double opt-in: `--live` **and** a target repo must both be present,
+credentials must be mountable, and the printed plan (including the
+paid-`omp` warning) is confirmed interactively — `SANDBOX_ASSUME_YES=1`
+skips the pause for scripted use. The target resolves from
+`SANDBOX_REPO=owner/name` in the environment, or from the committed
+`sandbox/live.env` (this checkout pins it to the disposable
+`allentv/foundry-sandbox-e2e`; only that `SANDBOX_REPO=` line is ever
+read from the file — credentials never come from files). Missing any
 prerequisite is a clear refusal with **nothing run**.
 
 ```sh
@@ -105,6 +109,7 @@ docker run --rm -e GH_TOKEN -e OPENROUTER_API_KEY \
 sandbox/
 ├── Dockerfile        # tool pins mirror .mise.toml — enforced by `mise run check-pins`
 ├── run.sh            # suite orchestrator: offline assertions -> checks -> diff/bless
+├── live.env          # SANDBOX_REPO of the disposable --live target (never credentials)
 ├── fixtures/mkrepo.sh# scratch target: bare origin + one-commit clone, GitHub-shaped URL
 ├── expected/         # blessed outputs (refresh only via --bless)
 └── README.md         # this file

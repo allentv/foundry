@@ -133,6 +133,13 @@ check-pins pairs, and the doc sections; no product code touched.
   the per-run work dir; `--bless` writes post-normalization text, and
   `normalize` fails hard on a sed error (an earlier silent-empty-output
   bug produced false greens — the mutation test exists because of it).
+- **`sandbox/live.env` resolves the live target.** Under `--live`, an
+  unset `SANDBOX_REPO` falls back to the committed file's `SANDBOX_REPO=`
+  line (the environment still wins; that one line is all that is ever
+  read — credentials never come from files). The disposable target
+  provisioned for this checkout is `allentv/foundry-sandbox-e2e`
+  (private; dependency-free npm target with deterministic gates) —
+  created by the maintainer's session, never by the harness at run time.
 
 ## Open Questions
 

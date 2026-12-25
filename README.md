@@ -317,8 +317,11 @@ Expected outputs are refreshed only explicitly: `./sandbox/run.sh
 
 ### Cost warning: `--live`
 
-`./sandbox/run.sh --live` is a double opt-in — the flag **and**
-`SANDBOX_REPO=owner/name` must both be set — and it costs real money.
+`./sandbox/run.sh --live` is a double opt-in — the flag **and** a
+target repo must both be present — and it costs real money. The target
+resolves from `SANDBOX_REPO=owner/name` in the environment, or from the
+committed `sandbox/live.env` (repo name only: that one line is the only
+thing ever read from the file — credentials never come from files).
 `GH_TOKEN` (and any omp credentials) are passed at run time (`-e
 GH_TOKEN …` from your shell), never baked into the image or the script.
 Before anything runs, the runner prints the plan it is about to
