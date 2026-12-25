@@ -1,0 +1,18 @@
+# In-flight report: factory queue, review backlog, and local worktrees.
+# Run on a schedule in dagu (schedule: "CRON_TZ=...") or by hand.
+
+params:
+  - name: foundry
+    type: string
+    required: true
+    description: Absolute path to this foundry repo
+  - name: repo
+    type: string
+    required: true
+    description: Absolute path to a checkout of the target repository
+
+steps:
+  - id: report
+    env:
+      - TARGET_REPO=${params.repo}
+    run: '${params.foundry}/scripts/report.sh'

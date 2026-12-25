@@ -1,0 +1,60 @@
+# Independent review of one PR: fetch diff -> cold review (model) ->
+# post one report + one verdict label (code). Labels are recommendations;
+# a human decides.
+
+params:
+  - name: foundry
+    type: string
+    required: true
+    description: Absolute path to this foundry repo
+  - name: repo
+    type: string
+    required: true
+    description: Absolute path to a checkout of the target repository
+  - name: pr
+    type: string
+    required: true
+    description: Pull request number to review
+
+steps:
+  - id: fetch
+    env:
+      - TARGET_REPO=${params.repo}
+      - PR=${params.pr}
+    run: |
+      cd "$TARGET_REPO" || exit 1
+      gh pr diff "$PR" || exit 1
+
+  - id: judge
+    depends: fetch
+    action: harness.run
+    timeout_sec: 900
+    working_dir: ${params.repo}
+    env:
+      - GH_TOKEN=
+      - GITHUB_TOKEN=
+      - GH_CONFIG_DIR=${params.foundry}/.gh-empty
+      - FOUNDRY_CHARTER=${params.foundry}/policy/CHARTER.md
+    with:
+      provider: omp
+      prompt_files:
+        - rubrics/review.md
+      stdin: ${steps.fetch.stdout}
+      extension: ${params.foundry}/extension/index.ts
+    output_schema:
+      type: object
+      properties:
+        verdict: { type: string, enum: [approve, request_changes] }
+        summary: { type: string }
+        findings: { type: string }
+      required: [verdict, summary, findings]
+
+  - id: decide
+    depends: judge
+    env:
+      - TARGET_REPO=${params.repo}
+      - PR=${params.pr}
+      - VERDICT=${steps.judge.outputs.verdict}
+      - SUMMARY=${steps.judge.outputs.summary}
+      - FINDINGS=${steps.judge.outputs.findings}
+    run: '${params.foundry}/scripts/review_decide.sh'

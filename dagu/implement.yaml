@@ -1,0 +1,112 @@
+# Implement one issue end to end: back-pressure -> claim -> build -> gates
+# (dispatcher-side, fail-closed) -> cold verifier -> draft PR or park.
+# Merge is never automated; a human merges after factory:review.
+
+params:
+  - name: foundry
+    type: string
+    required: true
+    description: Absolute path to this foundry repo
+  - name: repo
+    type: string
+    required: true
+    description: Absolute path to a checkout of the target repository
+  - name: issue
+    type: string
+    required: true
+    description: GitHub issue number to implement
+  - name: stop_if
+    type: integer
+    default: 3
+    description: Refuse to start while this many PRs await human review
+
+steps:
+  - id: backpressure
+    env:
+      - TARGET_REPO=${params.repo}
+      - STOP_IF=${params.stop_if}
+    run: |
+      cd "$TARGET_REPO" || exit 1
+      n=$(gh pr list --label factory:review --state open --json number --jq 'length') || exit 1
+      if [ "$n" -ge "$STOP_IF" ]; then
+        echo "FOUNDRY: back-pressure — $n PRs await review (stop_if=$STOP_IF); refusing to start."
+        exit 1
+      fi
+      echo "FOUNDRY: back-pressure clear ($n/$STOP_IF awaiting review)"
+
+  - id: claim
+    depends: backpressure
+    env:
+      - TARGET_REPO=${params.repo}
+      - ISSUE=${params.issue}
+    run: '${params.foundry}/scripts/claim.sh'
+
+  - id: fetch
+    depends: claim
+    env:
+      - TARGET_REPO=${params.repo}
+      - ISSUE=${params.issue}
+    run: |
+      cd "$TARGET_REPO" || exit 1
+      gh issue view "$ISSUE" --json title,body,labels || exit 1
+
+  - id: build
+    depends: fetch
+    action: harness.run
+    timeout_sec: 1800
+    working_dir: ${params.repo}/.worktrees/job-${params.issue}
+    env:
+      # Agent session holds no GitHub credential; the dispatcher pushes.
+      - GH_TOKEN=
+      - GITHUB_TOKEN=
+      - GH_CONFIG_DIR=${params.foundry}/.gh-empty
+      - FOUNDRY_CHARTER=${params.foundry}/policy/CHARTER.md
+    with:
+      provider: omp
+      prompt_files:
+        - prompts/implement.md
+      stdin: ${steps.fetch.stdout}
+      extension: ${params.foundry}/extension/index.ts
+
+  - id: gates
+    depends: build
+    env:
+      - TARGET_REPO=${params.repo}
+      - ISSUE=${params.issue}
+      - FOUNDRY_ROOT=${params.foundry}
+    run: |
+      cd "$TARGET_REPO/.worktrees/job-$ISSUE" || exit 1
+      FOUNDRY_GATES_CONF=.foundry/gates.conf "$FOUNDRY_ROOT/policy/gates.sh"
+
+  - id: verify
+    depends: gates
+    action: harness.run
+    timeout_sec: 900
+    working_dir: ${params.repo}/.worktrees/job-${params.issue}
+    env:
+      - GH_TOKEN=
+      - GITHUB_TOKEN=
+      - GH_CONFIG_DIR=${params.foundry}/.gh-empty
+      - FOUNDRY_CHARTER=${params.foundry}/policy/CHARTER.md
+    with:
+      provider: omp
+      prompt_files:
+        - rubrics/verify.md
+      extension: ${params.foundry}/extension/index.ts
+    output_schema:
+      type: object
+      properties:
+        verdict: { type: string, enum: [approve, reject] }
+        proof: { type: string }
+        reasons: { type: string }
+      required: [verdict, proof, reasons]
+
+  - id: decide
+    depends: verify
+    env:
+      - TARGET_REPO=${params.repo}
+      - ISSUE=${params.issue}
+      - VERDICT=${steps.verify.outputs.verdict}
+      - PROOF=${steps.verify.outputs.proof}
+      - REASONS=${steps.verify.outputs.reasons}
+    run: '${params.foundry}/scripts/open_pr.sh'

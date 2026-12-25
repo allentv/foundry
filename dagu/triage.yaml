@@ -1,0 +1,70 @@
+# Triage one GitHub issue: fetch -> grade (model) -> decide (code) -> label.
+# The model proposes graded facts; this script's mapping is the verdict.
+
+params:
+  - name: foundry
+    type: string
+    required: true
+    description: Absolute path to this foundry repo
+  - name: repo
+    type: string
+    required: true
+    description: Absolute path to a checkout of the target repository
+  - name: issue
+    type: string
+    required: true
+    description: GitHub issue number to triage
+
+steps:
+  - id: fetch
+    env:
+      - TARGET_REPO=${params.repo}
+      - ISSUE=${params.issue}
+    run: |
+      cd "$TARGET_REPO" || exit 1
+      gh issue view "$ISSUE" --json title,body,labels || exit 1
+
+  - id: grade
+    depends: fetch
+    action: harness.run
+    timeout_sec: 600
+    working_dir: ${params.repo}
+    env:
+      # Agent session holds no GitHub credential (dispatcher acts instead).
+      - GH_TOKEN=
+      - GITHUB_TOKEN=
+      - GH_CONFIG_DIR=${params.foundry}/.gh-empty
+      - FOUNDRY_CHARTER=${params.foundry}/policy/CHARTER.md
+    with:
+      provider: omp
+      prompt_files:
+        - rubrics/triage.md
+      stdin: ${steps.fetch.stdout}
+      extension: ${params.foundry}/extension/index.ts
+    output_schema:
+      type: object
+      properties:
+        what_now: { type: string, enum: [answered, partial, missing] }
+        what_next: { type: string, enum: [answered, partial, missing] }
+        where_start: { type: string, enum: [answered, partial, missing] }
+        reproduction: { type: string, enum: [confirmed, not_confirmed, not_attempted] }
+        confidence: { type: string, enum: [high, medium, low] }
+        priority: { type: string, enum: [high, medium, low, none] }
+        questions: { type: string }
+        summary: { type: string }
+      required: [what_now, what_next, where_start, reproduction, confidence, priority, summary]
+
+  - id: decide
+    depends: grade
+    env:
+      - TARGET_REPO=${params.repo}
+      - ISSUE=${params.issue}
+      - WHAT_NOW=${steps.grade.outputs.what_now}
+      - WHAT_NEXT=${steps.grade.outputs.what_next}
+      - WHERE_START=${steps.grade.outputs.where_start}
+      - REPRODUCTION=${steps.grade.outputs.reproduction}
+      - CONFIDENCE=${steps.grade.outputs.confidence}
+      - PRIORITY=${steps.grade.outputs.priority}
+      - QUESTIONS=${steps.grade.outputs.questions}
+      - SUMMARY=${steps.grade.outputs.summary}
+    run: '${params.foundry}/scripts/triage_decide.sh'
