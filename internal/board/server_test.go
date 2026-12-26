@@ -133,7 +133,16 @@ func TestAPIBoardJSONShapeOrderAndEscaping(t *testing.T) {
 	if err := json.Unmarshal(rr.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	wantKeys(t, "board", keysOf(t, payload), []string{"columns", "tasks"})
+	wantKeys(t, "board", keysOf(t, payload),
+		[]string{"columns", "targets", "tasks"})
+
+	// Additive targets key: the configured slugs, sorted (factory-ui:
+	// "Screens know the configured targets").
+	if targets, ok := payload["targets"].([]any); !ok {
+		t.Errorf("targets = %T, want an array", payload["targets"])
+	} else if want := []any{"acme/api", "acme/web"}; !reflect.DeepEqual(targets, want) {
+		t.Errorf("targets = %v, want %v", targets, want)
+	}
 
 	wantColumns := []string{"Parked", "Inbox", "Ready", "In progress", "In review", "Done"}
 	rawColumns := anySlice(payload["columns"])

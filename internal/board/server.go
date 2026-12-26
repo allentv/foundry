@@ -47,12 +47,15 @@ func (s *server) handler() http.Handler {
 }
 
 // The /api/board wire shape (pinned contract): columns in display order,
-// then tasks carrying identity, title, column, progress, and their drawer
-// children. Every key is factory vocabulary — nothing engine-derived is
-// ever marshaled here.
+// tasks carrying identity, title, column, progress, and their drawer
+// children, and the additive targets key — the configured slugs, sorted,
+// from which the screens pick (factory-ui: "Screens know the configured
+// targets"; no second read endpoint exists). Every key is factory
+// vocabulary — nothing engine-derived is ever marshaled here.
 type wireBoard struct {
 	Columns []string   `json:"columns"`
 	Tasks   []wireTask `json:"tasks"`
+	Targets []string   `json:"targets"`
 }
 
 // wireTask is one board card. The card's board tier is id/title/column/
@@ -89,9 +92,15 @@ func (s *server) handleBoard(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	board := buildBoard(states)
+	board.Targets = make([]string, 0, len(s.targets))
+	for _, t := range s.targets {
+		board.Targets = append(board.Targets, t.Repo)
+	}
+	sort.Strings(board.Targets)
 	// json.Marshal's default HTML escaping is required here: titles are
 	// untrusted text and must reach the browser escaped, never as markup.
-	body, err := json.Marshal(buildBoard(states))
+	body, err := json.Marshal(board)
 	if err != nil {
 		http.Error(w, "allentv-foundry: cannot encode board", http.StatusInternalServerError)
 		return

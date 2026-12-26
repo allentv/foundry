@@ -6,6 +6,7 @@ import type { Board, Task } from '../types'
 // drawer children whose fields must never leak onto a card.
 export const fixtureBoard: Board = {
   columns: ['Parked', 'Inbox', 'Ready', 'In progress', 'In review', 'Done'],
+  targets: ['acme/api', 'acme/web'],
   tasks: [
     {
       id: 'acme/api#7',
@@ -77,6 +78,7 @@ export const fixtureBoard: Board = {
 // payloads that must render as inert text.
 export const hostileBoard: Board = {
   columns: ['Parked', 'Inbox', 'Ready', 'In progress', 'In review', 'Done'],
+  targets: ['evil/repo'],
   tasks: [
     {
       id: 'evil/repo#1',
@@ -151,6 +153,34 @@ export const actionsTask: Task = {
       receipt: 'draft PR open',
       labels: ['factory:review'],
       prUrl: 'https://github.com/acme/web/pull/40',
+    },
+  ],
+}
+
+// The Review screen's board: an in-review child per configured repo. The
+// second child's pull-request number deliberately differs from its issue
+// id, pinning that the review action target comes from the PR URL.
+export const reviewBoard: Board = {
+  ...fixtureBoard,
+  tasks: [
+    actionsTask,
+    {
+      id: 'acme/api#12',
+      title: 'Split the parser',
+      column: 'Inbox',
+      progress: { done: 0, total: 1 },
+      children: [
+        {
+          id: '#33',
+          repo: 'acme/api',
+          title: 'Parser split',
+          column: 'In review',
+          parkReasons: [],
+          receipt: '',
+          labels: ['factory:review'],
+          prUrl: 'https://github.com/acme/api/pull/51',
+        },
+      ],
     },
   ],
 }

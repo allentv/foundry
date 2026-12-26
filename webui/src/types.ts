@@ -29,6 +29,10 @@ export interface Task {
 export interface Board {
   columns: string[]
   tasks: Task[]
+  // Additive key (add-ui-mode): sorted slugs of the configured targets,
+  // the New task and Report screens' target choices — no second read
+  // endpoint exists.
+  targets: string[]
 }
 
 // The /api/board/actions/* wire: a 202 start confirmation (factory
@@ -38,6 +42,9 @@ export interface ActionStarted {
   started: boolean
   command: string
   log: string
+  // Present on the synchronous verbs (report, doctor, dry-run): the
+  // captured output the screen renders directly instead of polling.
+  output?: string
 }
 
 export interface ActionRefusal {

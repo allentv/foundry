@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import App, { POLL_MS } from './App'
 import { fixtureBoard } from './fixtures/board'
@@ -80,4 +80,30 @@ it('reports an initial load failure when no data has arrived', async () => {
 
   render(<App />)
   expect(await screen.findByText('Unable to load the board')).not.toBeNull()
+})
+
+it('lands on the board and switches screens through the nav', async () => {
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => fixtureBoard })
+  vi.stubGlobal('fetch', fetchMock)
+
+  render(<App />)
+  expect(await screen.findByText('acme/api#10')).not.toBeNull()
+  expect(screen.getByRole('button', { name: 'Board' }).getAttribute('aria-current')).toBe('page')
+
+  for (const label of ['New task', 'Run', 'Review', 'Report', 'System']) {
+    fireEvent.click(screen.getByRole('button', { name: label }))
+    expect(screen.getByRole('heading', { level: 2, name: label })).not.toBeNull()
+    expect(screen.getByRole('button', { name: label }).getAttribute('aria-current')).toBe('page')
+    // The board screen unmounts; no other screen smuggles in a <main>.
+    expect(screen.queryByRole('main')).toBeNull()
+  }
+
+  fireEvent.click(screen.getByRole('button', { name: 'Board' }))
+  expect(screen.getByText('acme/api#10')).not.toBeNull()
+  expect(screen.queryByRole('heading', { level: 2, name: 'Report' })).toBeNull()
+
+  // Navigation itself sends nothing — every request is still the board read.
+  for (const [url] of fetchMock.mock.calls) {
+    expect(url).toBe('/api/board')
+  }
 })
