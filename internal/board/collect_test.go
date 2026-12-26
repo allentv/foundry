@@ -36,13 +36,13 @@ func swapCapture(t *testing.T, on func(c call) (string, error)) *[]call {
 // string-shaped label for the defensive path), null timestamps on open
 // items.
 const fixtureIssues = `[
-	{"number":42,"title":"Claimed half","body":"Root binds acme/web#22.","labels":[{"name":"factory"},{"name":"factory:needs-human"}],"state":"OPEN","closedAt":null},
-	{"number":7,"title":"Plain issue","body":"","labels":["factory"],"state":"CLOSED","closedAt":"2026-11-30T12:00:00Z"}
+	{"number":42,"title":"Claimed half","body":"Root binds acme/web#22.","labels":[{"name":"factory"},{"name":"factory:needs-human"}],"state":"OPEN","closedAt":null,"createdAt":"2026-12-15T10:00:00Z"},
+	{"number":7,"title":"Plain issue","body":"","labels":["factory"],"state":"CLOSED","closedAt":"2026-11-30T12:00:00Z","createdAt":"2026-11-01T09:00:00Z"}
 ]`
 
 const fixturePRs = `[
-	{"number":9,"title":"foundry: #42","body":"  receipts here  ","labels":[{"name":"factory:review"}],"state":"OPEN","mergedAt":null,"closedAt":null,"headRefName":"foundry/issue-42","url":"https://github.com/acme/api/pull/9"},
-	{"number":3,"title":"foundry: #7","body":"merged receipt","labels":[],"state":"MERGED","mergedAt":"2026-11-30T12:05:00Z","closedAt":"2026-11-30T12:05:00Z","headRefName":"foundry/issue-7","url":"https://github.com/acme/api/pull/3"}
+	{"number":9,"title":"foundry: #42","body":"  receipts here  ","labels":[{"name":"factory:review"}],"state":"OPEN","createdAt":"2026-12-16T08:00:00Z","mergedAt":null,"closedAt":null,"headRefName":"foundry/issue-42","url":"https://github.com/acme/api/pull/9"},
+	{"number":3,"title":"foundry: #7","body":"merged receipt","labels":[],"state":"MERGED","createdAt":"2026-11-20T08:00:00Z","mergedAt":"2026-11-30T12:05:00Z","closedAt":"2026-11-30T12:05:00Z","headRefName":"foundry/issue-7","url":"https://github.com/acme/api/pull/3"}
 ]`
 
 const fixtureComments = `{"comments":[
@@ -56,8 +56,8 @@ const fixtureComments = `{"comments":[
 // comment fetch only for parked issues.
 func TestCollectBuildsTargetStateThroughSeam(t *testing.T) {
 	wantArgs := map[string]string{
-		"issue list": "issue list --state all --limit 200 --json number,title,body,labels,state,closedAt",
-		"pr list":    "pr list --state all --limit 200 --json number,title,body,labels,state,mergedAt,closedAt,headRefName,url",
+		"issue list": "issue list --state all --limit 200 --json number,title,body,labels,state,closedAt,createdAt",
+		"pr list":    "pr list --state all --limit 200 --json number,title,body,labels,state,mergedAt,closedAt,headRefName,url,createdAt",
 		"branches":   "for-each-ref --format=%(refname:short) refs/heads",
 		"view 42":    "issue view 42 --json comments",
 	}
@@ -100,6 +100,9 @@ func TestCollectBuildsTargetStateThroughSeam(t *testing.T) {
 	if issue7.State != StateClosed || issue7.ClosedAt != "2026-11-30T12:00:00Z" {
 		t.Errorf("issue 7 state/closedAt = %q/%q", issue7.State, issue7.ClosedAt)
 	}
+	if issue42.CreatedAt != "2026-12-15T10:00:00Z" || issue7.CreatedAt != "2026-11-01T09:00:00Z" {
+		t.Errorf("issue createdAt = %q/%q", issue42.CreatedAt, issue7.CreatedAt)
+	}
 
 	if len(st.PRs) != 2 {
 		t.Fatalf("prs = %+v, want 2", st.PRs)
@@ -113,6 +116,9 @@ func TestCollectBuildsTargetStateThroughSeam(t *testing.T) {
 	}
 	if pr3.State != StateMerged || pr3.MergedAt != "2026-11-30T12:05:00Z" || pr3.HeadBranch != "foundry/issue-7" {
 		t.Errorf("pr 3 = %+v", pr3)
+	}
+	if pr9.CreatedAt != "2026-12-16T08:00:00Z" || pr3.CreatedAt != "2026-11-20T08:00:00Z" {
+		t.Errorf("pr createdAt = %q/%q", pr9.CreatedAt, pr3.CreatedAt)
 	}
 
 	wantBranches := []string{"main", "foundry/issue-42", "foundry/issue-7", "foundry/issue-99"}
@@ -134,6 +140,14 @@ func TestCollectBuildsTargetStateThroughSeam(t *testing.T) {
 	}
 	if len(issue7.Comments) != 0 {
 		t.Errorf("issue 7 comments = %v, want none", issue7.Comments)
+	}
+	// The parked-at stamp is the newest non-empty comment's createdAt —
+	// the whitespace-only comment at 2026-12-03 must not win.
+	if issue42.ParkedAt != "2026-12-02T09:00:00Z" {
+		t.Errorf("issue 42 parkedAt = %q, want 2026-12-02T09:00:00Z", issue42.ParkedAt)
+	}
+	if issue7.ParkedAt != "" {
+		t.Errorf("issue 7 parkedAt = %q, want empty", issue7.ParkedAt)
 	}
 
 	// Exact batched call sequence: issues, PRs, branches, parked view.

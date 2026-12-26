@@ -34,7 +34,7 @@ func Collect(t Target) (TargetState, error) {
 
 	out, err := captureRO(t.Dir, "gh", "issue", "list",
 		"--state", "all", "--limit", issueLimit,
-		"--json", "number,title,body,labels,state,closedAt")
+		"--json", "number,title,body,labels,state,closedAt,createdAt")
 	if err != nil {
 		return st, fmt.Errorf("board: %s issue list: %w", t.Repo, err)
 	}
@@ -52,7 +52,7 @@ func Collect(t Target) (TargetState, error) {
 
 	out, err = captureRO(t.Dir, "gh", "pr", "list",
 		"--state", "all", "--limit", issueLimit,
-		"--json", "number,title,body,labels,state,mergedAt,closedAt,headRefName,url")
+		"--json", "number,title,body,labels,state,mergedAt,closedAt,headRefName,url,createdAt")
 	if err != nil {
 		return st, fmt.Errorf("board: %s pr list: %w", t.Repo, err)
 	}
@@ -98,7 +98,7 @@ func Collect(t Target) (TargetState, error) {
 			return st, fmt.Errorf("board: %s issue view %d comments: %w",
 				t.Repo, st.Issues[i].Number, err)
 		}
-		st.Issues[i].Comments = latestComments(wc.Comments, parkReasonLimit)
+		st.Issues[i].Comments, st.Issues[i].ParkedAt = latestComments(wc.Comments, parkReasonLimit)
 	}
 
 	return st, nil
@@ -129,12 +129,13 @@ func captureRO(dir, name string, args ...string) (string, error) {
 
 // ghIssue is gh issue list's wire shape.
 type ghIssue struct {
-	Number   int               `json:"number"`
-	Title    string            `json:"title"`
-	Body     string            `json:"body"`
-	Labels   []json.RawMessage `json:"labels"`
-	State    string            `json:"state"`
-	ClosedAt string            `json:"closedAt"`
+	Number    int               `json:"number"`
+	Title     string            `json:"title"`
+	Body      string            `json:"body"`
+	Labels    []json.RawMessage `json:"labels"`
+	State     string            `json:"state"`
+	CreatedAt string            `json:"createdAt"`
+	ClosedAt  string            `json:"closedAt"`
 }
 
 func (gi ghIssue) toIssue() (Issue, error) {
@@ -143,12 +144,13 @@ func (gi ghIssue) toIssue() (Issue, error) {
 		return Issue{}, err
 	}
 	return Issue{
-		Number:   gi.Number,
-		Title:    gi.Title,
-		Body:     gi.Body,
-		Labels:   labels,
-		State:    gi.State,
-		ClosedAt: gi.ClosedAt,
+		Number:    gi.Number,
+		Title:     gi.Title,
+		Body:      gi.Body,
+		Labels:    labels,
+		State:     gi.State,
+		CreatedAt: gi.CreatedAt,
+		ClosedAt:  gi.ClosedAt,
 	}, nil
 }
 
@@ -159,6 +161,7 @@ type ghPR struct {
 	Body        string            `json:"body"`
 	Labels      []json.RawMessage `json:"labels"`
 	State       string            `json:"state"`
+	CreatedAt   string            `json:"createdAt"`
 	MergedAt    string            `json:"mergedAt"`
 	ClosedAt    string            `json:"closedAt"`
 	HeadRefName string            `json:"headRefName"`
@@ -176,6 +179,7 @@ func (gp ghPR) toPullRequest() (PullRequest, error) {
 		Body:       gp.Body,
 		Labels:     labels,
 		State:      gp.State,
+		CreatedAt:  gp.CreatedAt,
 		MergedAt:   gp.MergedAt,
 		ClosedAt:   gp.ClosedAt,
 		HeadBranch: gp.HeadRefName,
@@ -211,17 +215,23 @@ func decodeLabels(raws []json.RawMessage) ([]string, error) {
 }
 
 // latestComments returns up to keep non-empty comment bodies, newest
-// first.
-func latestComments(comments []ghComment, keep int) []string {
+// first, plus the createdAt of the newest of those bodies ("" when
+// none kept) — the parked-at stamp the drawer renders beside the latest
+// park reason (F34).
+func latestComments(comments []ghComment, keep int) ([]string, string) {
 	sort.SliceStable(comments, func(i, j int) bool {
 		return comments[i].CreatedAt < comments[j].CreatedAt
 	})
 	out := make([]string, 0, keep)
+	createdAt := ""
 	for i := len(comments) - 1; i >= 0 && len(out) < keep; i-- {
 		body := strings.TrimSpace(comments[i].Body)
 		if body != "" {
+			if createdAt == "" {
+				createdAt = comments[i].CreatedAt
+			}
 			out = append(out, body)
 		}
 	}
-	return out
+	return out, createdAt
 }

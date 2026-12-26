@@ -173,4 +173,73 @@ func TestFSCapFlagsTruncation(t *testing.T) {
 	if got := len(payload["entries"].([]any)); got != fsEntryCap {
 		t.Errorf("entries = %d, want %d", got, fsEntryCap)
 	}
+	if payload["total"] != float64(fsEntryCap+2) {
+		t.Errorf("total = %v, want %d", payload["total"], fsEntryCap+2)
+	}
+}
+
+// F59 — offset pages a large listing: total counts every entry before
+// the window, ordering (dirs first) spans page boundaries, pages past
+// the end are empty rather than an error, and malformed offsets are 400.
+func TestFSListingOffsetPaging(t *testing.T) {
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "zzz-dir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 6 {
+		if err := os.WriteFile(filepath.Join(root, "f"+strconv.Itoa(i)),
+			nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	swapCapture(t, nil)
+	s := newTargetServer()
+
+	// First page: the directory sorts before the files, total = all 7.
+	rr := postAction(s, http.MethodGet, fsRoute+"?path="+url.QueryEscape(root), "")
+	payload := decodeBody(t, rr)
+	if payload["total"] != float64(7) {
+		t.Errorf("total = %v, want 7", payload["total"])
+	}
+	entries := payload["entries"].([]any)
+	if len(entries) != 7 || entries[0].(map[string]any)["name"] != "zzz-dir" {
+		t.Errorf("entries = %v, want all 7 with zzz-dir first", entries)
+	}
+
+	// Second page continues the same ordering without repeating entries.
+	rr = postAction(s, http.MethodGet,
+		fsRoute+"?path="+url.QueryEscape(root)+"&offset=1", "")
+	payload = decodeBody(t, rr)
+	if payload["total"] != float64(7) {
+		t.Errorf("paged total = %v, want 7", payload["total"])
+	}
+	entries = payload["entries"].([]any)
+	if len(entries) != 6 || entries[0].(map[string]any)["name"] != "f0" {
+		t.Errorf("paged entries = %v, want the 6 files starting at f0", entries)
+	}
+	if payload["truncated"] != false {
+		t.Errorf("truncated = %v, want false once all entries are shown",
+			payload["truncated"])
+	}
+
+	// Reading past the end is an empty page, not an error.
+	rr = postAction(s, http.MethodGet,
+		fsRoute+"?path="+url.QueryEscape(root)+"&offset=50", "")
+	if rr.Code != http.StatusOK {
+		t.Fatalf("offset past end: status = %d, want 200", rr.Code)
+	}
+	payload = decodeBody(t, rr)
+	if got := len(payload["entries"].([]any)); got != 0 || payload["total"] != float64(7) {
+		t.Errorf("past-end page: %d entries total %v, want 0 entries total 7",
+			got, payload["total"])
+	}
+
+	// Malformed offsets refuse with the listing's 400.
+	for _, raw := range []string{"-1", "abc"} {
+		rr = postAction(s, http.MethodGet,
+			fsRoute+"?path="+url.QueryEscape(root)+"&offset="+raw, "")
+		if rr.Code != http.StatusBadRequest {
+			t.Errorf("offset %q: status = %d, want 400", raw, rr.Code)
+		}
+	}
 }

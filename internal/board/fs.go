@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	"github.com/allentv/foundry/internal/registry"
 )
@@ -31,10 +32,12 @@ type wireFSEntry struct {
 }
 
 // wireFS is the listing payload; `path` echoes the resolved directory
-// (the picker's current position).
+// (the picker's current position), `total` the entry count before the
+// offset/cap window (the picker's true size for paged reads).
 type wireFS struct {
 	Path      string        `json:"path"`
 	Truncated bool          `json:"truncated"`
+	Total     int           `json:"total"`
 	Entries   []wireFSEntry `json:"entries"`
 }
 
@@ -62,6 +65,17 @@ func (s *server) handleFS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	dir = filepath.Clean(dir)
+	// offset pages a large listing: entries [offset, offset+cap).
+	offset := 0
+	if raw := r.URL.Query().Get("offset"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 {
+			writeRefusal(w, http.StatusBadRequest,
+				"offset must be a non-negative integer: "+raw)
+			return
+		}
+		offset = n
+	}
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
 		writeRefusal(w, http.StatusNotFound, "not a directory: "+dir)
 		return
@@ -71,23 +85,34 @@ func (s *server) handleFS(w http.ResponseWriter, r *http.Request) {
 		writeRefusal(w, http.StatusNotFound, "cannot read directory: "+dir)
 		return
 	}
-	truncated := len(entries) > fsEntryCap
-	if truncated {
-		entries = entries[:fsEntryCap]
-	}
-	out := wireFS{
-		Path:      dir,
-		Truncated: truncated,
-		Entries:   make([]wireFSEntry, 0, len(entries)),
-	}
-	// Directories first, then files, each group in ReadDir's name order.
+	// Directories first, then files, each group in ReadDir's name order —
+	// the full ordering is fixed before paging so a page boundary never
+	// changes which entries exist or how they sort.
+	ordered := make([]os.DirEntry, 0, len(entries))
 	for _, wantDir := range []bool{true, false} {
 		for _, e := range entries {
 			if e.IsDir() != wantDir {
 				continue
 			}
-			out.Entries = append(out.Entries, s.fsEntry(dir, e))
+			ordered = append(ordered, e)
 		}
+	}
+	if offset > len(ordered) {
+		offset = len(ordered)
+	}
+	page := ordered[offset:]
+	truncated := len(page) > fsEntryCap
+	if truncated {
+		page = page[:fsEntryCap]
+	}
+	out := wireFS{
+		Path:      dir,
+		Truncated: truncated,
+		Total:     len(ordered),
+		Entries:   make([]wireFSEntry, 0, len(page)),
+	}
+	for _, e := range page {
+		out.Entries = append(out.Entries, s.fsEntry(dir, e))
 	}
 	writeJSON(w, http.StatusOK, out)
 }

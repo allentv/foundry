@@ -94,6 +94,10 @@ var actionVerbs = map[string]verbRow{
 	"report":    {entry: "report", shape: shapeRepo, mode: modeSync},
 	"doctor":    {entry: "doctor", shape: shapeNone, mode: modeSync},
 	"upgrade":   {entry: "upgrade", shape: shapeNone},
+	// version is the read-only display/poll row the System screen needs
+	// for its header strip and post-upgrade state (fix-ui-critique-
+	// findings): no ladder, no side effects, output only.
+	"version": {entry: "version", shape: shapeNone, mode: modeSync},
 	// The onboarding rows (add-target-onboarding): sync because the
 	// screen needs the derived slug/refusal immediately; each still
 	// spawns only its CLI entry point (spec: "Runtime target onboarding
@@ -328,7 +332,12 @@ func (s *server) handleAction(w http.ResponseWriter, r *http.Request) {
 
 	if row.modeFor(req) == modeSync {
 		out, err := execx.Capture(dir, argv[0], argv[1:]...)
-		if err != nil {
+		// A non-zero exit that produced output is the run's diagnosis
+		// (FAIL rows, fix lines) and answers 200 so the screen can
+		// render it — spec: "A failed sync run answers with its
+		// diagnosis". 500 stays reserved for "could not run": nothing
+		// was captured at all.
+		if err != nil && out == "" {
 			writeRefusal(w, http.StatusInternalServerError,
 				"cannot run "+row.entry+": "+err.Error())
 			return

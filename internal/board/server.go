@@ -72,20 +72,25 @@ type wireBoard struct {
 }
 
 // wireTask is one board card. The card's board tier is id/title/column/
-// progress; children (with park reasons and receipts) feed the drawer.
+// progress; children (with park reasons and receipts) feed the drawer;
+// createdAt is the root issue's creation time, omitted when unknown
+// (omitempty, F2's card age).
 type wireTask struct {
-	ID       string      `json:"id"`
-	Title    string      `json:"title"`
-	Column   Column      `json:"column"`
-	Progress Progress    `json:"progress"`
-	Children []wireChild `json:"children"`
+	ID        string      `json:"id"`
+	Title     string      `json:"title"`
+	Column    Column      `json:"column"`
+	Progress  Progress    `json:"progress"`
+	Children  []wireChild `json:"children"`
+	CreatedAt string      `json:"createdAt,omitempty"`
 }
 
-// wireChild is one drawer row. Keys are always present: parkReasons and
-// labels are arrays (empty when none), receipt and prUrl strings (empty
-// when none) — labels carries the factory queue/verdict vocabulary of
-// the issue plus its linked PR, prUrl the linked PR's URL (design
-// decision #8, both additive for the drawer only).
+// wireChild is one drawer row. Core keys are always present: parkReasons
+// and labels are arrays (empty when none), receipt and prUrl strings
+// (empty when none) — labels carries the factory queue/verdict vocabulary
+// of the issue plus its linked PR, prUrl the linked PR's URL (design
+// decision #8, both additive for the drawer only). The age stamps are
+// additive and omitted when unknown (omitempty): parkedAt while Parked
+// (F34), prOpenedAt/mergedAt from the linked PR (F86).
 type wireChild struct {
 	ID          string   `json:"id"`
 	Repo        string   `json:"repo"`
@@ -95,6 +100,9 @@ type wireChild struct {
 	Receipt     string   `json:"receipt"`
 	Labels      []string `json:"labels"`
 	PRURL       string   `json:"prUrl"`
+	ParkedAt    string   `json:"parkedAt,omitempty"`
+	PROpenedAt  string   `json:"prOpenedAt,omitempty"`
+	MergedAt    string   `json:"mergedAt,omitempty"`
 }
 
 // handleBoard serves the JSON board: columns in display order, tasks
@@ -188,11 +196,12 @@ func buildBoard(states []TargetState) wireBoard {
 	out := wireBoard{Columns: columns, Tasks: make([]wireTask, 0, len(tasks))}
 	for _, t := range tasks {
 		out.Tasks = append(out.Tasks, wireTask{
-			ID:       taskID(t),
-			Title:    t.Title,
-			Column:   t.Column,
-			Progress: t.Progress,
-			Children: wireChildren(t.Children),
+			ID:        taskID(t),
+			Title:     t.Title,
+			Column:    t.Column,
+			Progress:  t.Progress,
+			Children:  wireChildren(t.Children),
+			CreatedAt: t.CreatedAt,
 		})
 	}
 	return out
@@ -225,6 +234,9 @@ func wireChildren(children []Child) []wireChild {
 			Receipt:     c.Receipt,
 			Labels:      labels,
 			PRURL:       c.PRURL,
+			ParkedAt:    c.ParkedAt,
+			PROpenedAt:  c.PROpenedAt,
+			MergedAt:    c.MergedAt,
 		})
 	}
 	return out

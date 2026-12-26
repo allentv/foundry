@@ -91,6 +91,13 @@ func acceptCases() []verbAccept {
 			wantCmd:  "allentv-foundry upgrade",
 			wantArgv: []string{"upgrade"},
 		},
+		{
+			name: "version", verb: "version",
+			body:     `{}`,
+			sync:     true,
+			wantCmd:  "allentv-foundry version",
+			wantArgv: []string{"version"},
+		},
 	}
 }
 
@@ -201,6 +208,71 @@ func TestVerbTableAcceptedPaths(t *testing.T) {
 				t.Errorf("backlog reads = %d, want %d", ghCalls, wantGH)
 			}
 		})
+	}
+}
+
+// TestSyncFailureCarriesDiagnosis is the P0 contract (F112, spec:
+// "A failed sync run answers with its diagnosis"): a sync verb that
+// exits non-zero with its diagnosis on stdout answers 200 carrying that
+// output — the screen renders FAIL rows instead of a generic 500.
+func TestSyncFailureCarriesDiagnosis(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("os.Executable: %v", err)
+	}
+	const diagnosis = "FAIL : omp on PATH\n       fix: curl -fsSL https://omp.sh/install | sh"
+	swapCapture(t, func(c call) (string, error) {
+		switch c.name {
+		case "gh":
+			return `[]`, nil
+		case exe:
+			return diagnosis, errors.New(c.name + " doctor: exit 1")
+		default:
+			t.Errorf("unexpected capture: %s %v", c.name, c.args)
+			return "", nil
+		}
+	})
+
+	s, recs := newActionServer(t, nil)
+	rr := postAction(s, http.MethodPost, actionRoute+"doctor", `{}`)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 carrying the diagnosis; body %s", rr.Code, rr.Body)
+	}
+	payload := decodeBody(t, rr)
+	if payload["output"] != diagnosis {
+		t.Errorf("output = %q, want the captured diagnosis", payload["output"])
+	}
+	if len(*recs) != 0 {
+		t.Errorf("sync verb spawned %d processes, want 0", len(*recs))
+	}
+}
+
+// TestSyncRunFailureIs500 pins the other half: a sync run that produced
+// nothing (exec failure) is still a 500, never a fake diagnosis.
+func TestSyncRunFailureIs500(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("os.Executable: %v", err)
+	}
+	swapCapture(t, func(c call) (string, error) {
+		switch c.name {
+		case "gh":
+			return `[]`, nil
+		case exe:
+			return "", errors.New(c.name + ": exec: no such file or directory")
+		default:
+			t.Errorf("unexpected capture: %s %v", c.name, c.args)
+			return "", nil
+		}
+	})
+
+	s, recs := newActionServer(t, nil)
+	rr := postAction(s, http.MethodPost, actionRoute+"doctor", `{}`)
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500 when nothing ran; body %s", rr.Code, rr.Body)
+	}
+	if len(*recs) != 0 {
+		t.Errorf("sync verb spawned %d processes, want 0", len(*recs))
 	}
 }
 

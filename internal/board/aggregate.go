@@ -22,7 +22,9 @@ type Progress struct {
 // Child is one bound issue as the drawer shows it: its own column, the
 // latest park reasons when it sits in Parked, the receipt (the linked PR
 // body, trimmed) or empty, the factory queue/verdict labels it carries
-// (its own plus its linked PR's), and the linked PR's URL or empty.
+// (its own plus its linked PR's), and the linked PR's URL or empty. The
+// optional timestamps (omitempty) carry the ages F34/F86 render: the
+// parked-at stamp while Parked, the linked PR's creation and merge.
 type Child struct {
 	Repo        string   `json:"repo"`
 	Number      int      `json:"number"`
@@ -32,11 +34,16 @@ type Child struct {
 	Receipt     string   `json:"receipt,omitempty"`
 	Labels      []string `json:"labels,omitempty"`
 	PRURL       string   `json:"prUrl,omitempty"`
+	ParkedAt    string   `json:"parkedAt,omitempty"`
+	PROpenedAt  string   `json:"prOpenedAt,omitempty"`
+	MergedAt    string   `json:"mergedAt,omitempty"`
 }
 
 // Task is one board card: a task's identity (the root issue), title,
 // progress chip, column (its weakest child's), and its children for the
-// drawer. Multi-repo tasks are one card, never fragments.
+// drawer. Multi-repo tasks are one card, never fragments. CreatedAt is
+// the root issue's creation time (omitempty) — the card-age anchor F2's
+// meta line renders.
 type Task struct {
 	Repo        string   `json:"repo"`
 	Number      int      `json:"number"`
@@ -44,6 +51,7 @@ type Task struct {
 	Column      Column   `json:"column"`
 	Progress    Progress `json:"progress"`
 	Children    []Child  `json:"children"`
+	CreatedAt   string   `json:"createdAt,omitempty"`
 	CompletedAt string   `json:"completedAt,omitempty"`
 }
 
@@ -76,10 +84,11 @@ func Aggregate(states []TargetState, bindings []Binding) []Task {
 			continue
 		}
 		task := Task{
-			Repo:     b.Root.Repo,
-			Number:   b.Root.Number,
-			Title:    rootIssue.Title,
-			Progress: Progress{Total: len(b.Children)},
+			Repo:      b.Root.Repo,
+			Number:    b.Root.Number,
+			Title:     rootIssue.Title,
+			CreatedAt: rootIssue.CreatedAt,
+			Progress:  Progress{Total: len(b.Children)},
 		}
 		for _, cref := range b.Children {
 			cst, ok := byRepo[cref.Repo]
@@ -100,10 +109,13 @@ func Aggregate(states []TargetState, bindings []Binding) []Task {
 			}
 			if col == ColumnParked {
 				child.ParkReasons = append(child.ParkReasons, ci.Comments...)
+				child.ParkedAt = ci.ParkedAt
 			}
 			if pr, ok := linkedPR(cst, cref.Number); ok {
 				child.Receipt = strings.TrimSpace(pr.Body)
 				child.PRURL = pr.URL
+				child.PROpenedAt = pr.CreatedAt
+				child.MergedAt = pr.MergedAt
 				for _, l := range queueLabels(pr.Labels) {
 					if !slices.Contains(child.Labels, l) {
 						child.Labels = append(child.Labels, l)

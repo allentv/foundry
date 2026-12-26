@@ -24,25 +24,29 @@ func fixtureStates() []TargetState {
 			Repo: "acme/api",
 			Issues: []Issue{
 				{
-					Number: 10,
-					Title:  `Ship <script>alert(1)</script> checkout`,
-					Body:   "Binds acme/web#22.",
-					Labels: []string{LabelFactory},
-					State:  StateOpen,
+					Number:    10,
+					Title:     `Ship <script>alert(1)</script> checkout`,
+					Body:      "Binds acme/web#22.",
+					Labels:    []string{LabelFactory},
+					State:     StateOpen,
+					CreatedAt: "2026-12-20T00:00:00Z",
 				},
 				{
-					Number:   7,
-					Title:    "Waiting on a human",
-					Labels:   []string{LabelFactory, LabelNeedsHuman},
-					State:    StateOpen,
-					Comments: []string{"needs a human decision"},
+					Number:    7,
+					Title:     "Waiting on a human",
+					Labels:    []string{LabelFactory, LabelNeedsHuman},
+					State:     StateOpen,
+					Comments:  []string{"needs a human decision"},
+					CreatedAt: "2026-12-22T00:00:00Z",
+					ParkedAt:  "2026-12-24T00:00:00Z",
 				},
 				{
-					Number:   3,
-					Title:    "Merged feature",
-					Labels:   []string{LabelFactory},
-					State:    StateClosed,
-					ClosedAt: "2026-12-01T00:00:00Z",
+					Number:    3,
+					Title:     "Merged feature",
+					Labels:    []string{LabelFactory},
+					State:     StateClosed,
+					CreatedAt: "2026-12-19T00:00:00Z",
+					ClosedAt:  "2026-12-01T00:00:00Z",
 				},
 			},
 			PRs: []PullRequest{
@@ -51,6 +55,7 @@ func fixtureStates() []TargetState {
 					Title:      "foundry: #3",
 					Body:       "merged receipt",
 					State:      StateMerged,
+					CreatedAt:  "2026-11-30T00:00:00Z",
 					MergedAt:   "2026-12-01T00:05:00Z",
 					HeadBranch: IssueBranch(3),
 					URL:        "https://github.com/acme/api/pull/5",
@@ -167,7 +172,7 @@ func TestAPIBoardJSONShapeOrderAndEscaping(t *testing.T) {
 			t.Fatalf("task %d is %T", i, raw)
 		}
 		wantKeys(t, "task", keysOf(t, task),
-			[]string{"children", "column", "id", "progress", "title"})
+			[]string{"children", "column", "createdAt", "id", "progress", "title"})
 		ids = append(ids, task["id"].(string))
 	}
 	wantIDs := []string{"acme/api#7", "acme/api#10", "acme/api#3"}
@@ -179,6 +184,17 @@ func TestAPIBoardJSONShapeOrderAndEscaping(t *testing.T) {
 	for _, raw := range tasks {
 		task := raw.(map[string]any)
 		byID[task["id"].(string)] = task
+	}
+
+	// Card age (F2): the root issue's createdAt rides every task.
+	for id, want := range map[string]string{
+		"acme/api#10": "2026-12-20T00:00:00Z",
+		"acme/api#7":  "2026-12-22T00:00:00Z",
+		"acme/api#3":  "2026-12-19T00:00:00Z",
+	} {
+		if got := byID[id]["createdAt"]; got != want {
+			t.Errorf("task %s createdAt = %v, want %s", id, got, want)
+		}
 	}
 
 	// Progress chips: k/m from the children's Done count.
@@ -220,6 +236,10 @@ func TestAPIBoardJSONShapeOrderAndEscaping(t *testing.T) {
 	}
 
 	parked := childByIDOf(t, byID["acme/api#7"], "#7")
+	// Additive age stamps (F34/F86) are omitempty; every other key stays
+	// always-present.
+	wantKeys(t, "parked child", keysOf(t, parked),
+		[]string{"column", "id", "labels", "parkReasons", "parkedAt", "prUrl", "receipt", "repo", "title"})
 	reasons, ok := parked["parkReasons"].([]any)
 	if !ok || !reflect.DeepEqual(reasons, []any{"needs a human decision"}) {
 		t.Errorf("parked child parkReasons = %v", parked["parkReasons"])
@@ -227,12 +247,23 @@ func TestAPIBoardJSONShapeOrderAndEscaping(t *testing.T) {
 	if labels := parked["labels"]; !reflect.DeepEqual(labels, []any{"factory:needs-human"}) {
 		t.Errorf("parked child labels = %v, want [factory:needs-human]", labels)
 	}
+	if parked["parkedAt"] != "2026-12-24T00:00:00Z" {
+		t.Errorf("parked child parkedAt = %v, want the newest park-reason time", parked["parkedAt"])
+	}
 	merged := childByIDOf(t, byID["acme/api#3"], "#3")
+	wantKeys(t, "merged child", keysOf(t, merged),
+		[]string{"column", "id", "labels", "mergedAt", "parkReasons", "prOpenedAt", "prUrl", "receipt", "repo", "title"})
 	if receipt := merged["receipt"]; receipt != "merged receipt" {
 		t.Errorf("done child receipt = %v, want merged receipt", receipt)
 	}
 	if prURL := merged["prUrl"]; prURL != "https://github.com/acme/api/pull/5" {
 		t.Errorf("done child prUrl = %v, want the linked PR URL", prURL)
+	}
+	if merged["prOpenedAt"] != "2026-11-30T00:00:00Z" {
+		t.Errorf("done child prOpenedAt = %v, want the PR's createdAt", merged["prOpenedAt"])
+	}
+	if merged["mergedAt"] != "2026-12-01T00:05:00Z" {
+		t.Errorf("done child mergedAt = %v, want the PR's mergedAt", merged["mergedAt"])
 	}
 }
 

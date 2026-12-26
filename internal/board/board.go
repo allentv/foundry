@@ -80,16 +80,21 @@ const (
 
 // Issue is one GitHub issue in a configured target.
 type Issue struct {
-	Number   int
-	Title    string
-	Body     string
-	Labels   []string
-	State    string // OPEN or CLOSED
-	ClosedAt string // RFC3339, empty while open
+	Number    int
+	Title     string
+	Body      string
+	Labels    []string
+	State     string // OPEN or CLOSED
+	CreatedAt string // RFC3339 creation time, "" when gh omits it
+	ClosedAt  string // RFC3339, empty while open
 	// Comments holds the issue's latest comments, newest first. Only the
 	// collectors fill it, and only for factory:needs-human issues (park
 	// reasons for the drawer).
 	Comments []string
+	// ParkedAt is the createdAt of the newest non-empty park-reason
+	// comment; the collectors fill it alongside Comments (F34: the
+	// parked-at stamp beside the latest park reason).
+	ParkedAt string
 }
 
 // PullRequest is one GitHub pull request in a configured target.
@@ -99,6 +104,7 @@ type PullRequest struct {
 	Body       string
 	Labels     []string
 	State      string // OPEN, MERGED, or CLOSED
+	CreatedAt  string // RFC3339 creation time (prOpenedAt), "" when gh omits it
 	MergedAt   string // RFC3339, empty unless merged
 	ClosedAt   string // RFC3339, empty while open
 	HeadBranch string

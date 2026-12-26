@@ -176,6 +176,7 @@ func TestAggregateCardAndDrawerFields(t *testing.T) {
 			Issues: []Issue{{
 				Number: 10, Title: "Ship widget", Body: "root body stays off the card",
 				State: StateOpen, Labels: []string{LabelFactory},
+				CreatedAt: "2026-12-10T09:00:00Z",
 			}},
 		},
 		{
@@ -184,11 +185,13 @@ func TestAggregateCardAndDrawerFields(t *testing.T) {
 				Number: 22, Title: "Widget UI", State: StateOpen,
 				Labels:   []string{LabelFactory, LabelNeedsHuman},
 				Comments: []string{"needs a design decision", "waiting on copy"},
+				ParkedAt: "2026-12-20T09:00:00Z",
 			}},
 			PRs: []PullRequest{{
 				Number: 8, State: StateOpen, Labels: []string{LabelReview},
 				HeadBranch: IssueBranch(22), Body: "  review receipt  ",
-				URL: "https://github.com/acme/web/pull/8",
+				CreatedAt: "2026-12-18T09:00:00Z",
+				URL:       "https://github.com/acme/web/pull/8",
 			}},
 		},
 	}
@@ -241,6 +244,62 @@ func TestAggregateCardAndDrawerFields(t *testing.T) {
 	}
 	if len(root.ParkReasons) != 0 {
 		t.Errorf("non-parked child has parkReasons: %v", root.ParkReasons)
+	}
+	// F2/F34/F86 stamps: root createdAt on the card, the parked child's
+	// newest park-reason time, the linked PR's creation (still open, so
+	// no merge time); the unparked child surfaces no park timestamp.
+	if task.CreatedAt != "2026-12-10T09:00:00Z" {
+		t.Errorf("task createdAt = %q, want 2026-12-10T09:00:00Z", task.CreatedAt)
+	}
+	if child.ParkedAt != "2026-12-20T09:00:00Z" {
+		t.Errorf("parked child parkedAt = %q, want 2026-12-20T09:00:00Z", child.ParkedAt)
+	}
+	if child.PROpenedAt != "2026-12-18T09:00:00Z" || child.MergedAt != "" {
+		t.Errorf("child prOpenedAt/mergedAt = %q/%q, want the open PR's creation and no merge",
+			child.PROpenedAt, child.MergedAt)
+	}
+	if root.ParkedAt != "" || root.PROpenedAt != "" || root.MergedAt != "" {
+		t.Errorf("unparked child without PR has timestamps: %q/%q/%q",
+			root.ParkedAt, root.PROpenedAt, root.MergedAt)
+	}
+}
+
+// F86 wire stamps on merged children: the linked PR's createdAt and
+// mergedAt surface; a child with no linked PR carries neither key's value.
+func TestAggregateChildPRTimestamps(t *testing.T) {
+	states := []TargetState{
+		{
+			Repo: "acme/api",
+			Issues: []Issue{
+				{Number: 10, Title: "Ship widget", State: StateOpen, Labels: []string{LabelFactory}},
+				{Number: 11, Title: "Lagging child", State: StateOpen, Labels: []string{LabelFactory}},
+			},
+			PRs: []PullRequest{{
+				Number: 5, State: StateMerged, HeadBranch: IssueBranch(10),
+				CreatedAt: "2026-12-10T09:00:00Z", MergedAt: "2026-12-12T10:00:00Z",
+			}},
+			Branches: []string{"main"},
+		},
+	}
+	tasks := Aggregate(states, []Binding{bindingOf(
+		IssueRef{"acme/api", 10},
+		IssueRef{"acme/api", 10}, IssueRef{"acme/api", 11},
+	)})
+	if len(tasks) != 1 || len(tasks[0].Children) != 2 {
+		t.Fatalf("tasks = %+v, want one task with two children", tasks)
+	}
+	mergedChild, plainChild := tasks[0].Children[0], tasks[0].Children[1]
+	if mergedChild.Number != 10 || mergedChild.Column != ColumnDone {
+		t.Fatalf("first child = %+v, want the merged #10 in Done", mergedChild)
+	}
+	if mergedChild.PROpenedAt != "2026-12-10T09:00:00Z" {
+		t.Errorf("merged child prOpenedAt = %q, want the PR's createdAt", mergedChild.PROpenedAt)
+	}
+	if mergedChild.MergedAt != "2026-12-12T10:00:00Z" {
+		t.Errorf("merged child mergedAt = %q, want the PR's mergedAt", mergedChild.MergedAt)
+	}
+	if plainChild.PROpenedAt != "" || plainChild.MergedAt != "" || plainChild.ParkedAt != "" {
+		t.Errorf("child without PR/park has timestamps: %+v", plainChild)
 	}
 }
 
