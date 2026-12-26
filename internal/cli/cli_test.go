@@ -155,7 +155,7 @@ func equalArgs(got, want []string) bool {
 // --- registration ---------------------------------------------------------
 
 func TestCommandInventory(t *testing.T) {
-	for _, name := range []string{"issue", "triage", "implement", "review", "report", "upgrade", "version", "doctor"} {
+	for _, name := range []string{"issue", "triage", "implement", "review", "report", "upgrade", "version", "doctor", "target"} {
 		if Commands[name] == nil {
 			t.Errorf("command %q not registered", name)
 		}

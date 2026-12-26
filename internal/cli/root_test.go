@@ -164,6 +164,9 @@ func TestUsageListsEveryCommand(t *testing.T) {
 		"allentv-foundry implement <repo> <issue>",
 		"allentv-foundry review    <repo> <pr>",
 		"allentv-foundry report    <repo>",
+		// Task 2.3: target registry entry points (add-target-onboarding).
+		"allentv-foundry target add    <path>",
+		"allentv-foundry target remove <target>",
 		"allentv-foundry upgrade",
 		"allentv-foundry help | version",
 		"--dry",

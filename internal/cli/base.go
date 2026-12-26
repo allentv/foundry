@@ -34,6 +34,8 @@ Usage:
   allentv-foundry implement <repo> <issue>     claim -> build -> gates -> verify -> draft PR
   allentv-foundry review    <repo> <pr>        cold review of one pull request
   allentv-foundry report    <repo>             in-flight queue, review backlog, worktrees
+  allentv-foundry target add    <path>          record a local checkout in the target registry
+  allentv-foundry target remove <target>        drop a recorded checkout (owner/repo or path)
   allentv-foundry dashboard <repo>...          read-only task board at http://127.0.0.1:7417
   allentv-foundry upgrade                      update the foundry checkout
   allentv-foundry help | version
