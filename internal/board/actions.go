@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/allentv/foundry/internal/execx"
@@ -27,12 +28,68 @@ func spawnCLI(dir, logPath string, argv ...string) error {
 	return execx.Start(dir, argv[0], logPath, argv[1:]...)
 }
 
-// actionVerbs maps each HTTP action verb to its CLI entry point: requeue
-// restarts implement, retriage re-runs triage (spec: "Action endpoints
-// spawn only the CLI entry points").
-var actionVerbs = map[string]string{
-	"requeue":  "implement",
-	"retriage": "triage",
+// execMode is a verb row's execution mode: detached verbs spawn the CLI
+// entry point asynchronously and answer 202; sync verbs (read-only
+// outputs: report, doctor, dry-run) run the entry point to completion
+// through the capture seam and answer 200 with its output (spec:
+// "Action endpoints spawn only the CLI entry points").
+type execMode int
+
+const (
+	modeDetached execMode = iota
+	modeSync
+)
+
+// targetShape is the target addressing one verb's body carries:
+// owner/repo#N (issue/PR-scoped verbs), owner/repo (repo-scoped verbs),
+// or nothing (global verbs take an empty body). The server maps a slug
+// to a configured target's Dir — a filesystem path is never accepted
+// from the client.
+type targetShape int
+
+const (
+	shapeIssueRef targetShape = iota
+	shapeRepo
+	shapeNone
+)
+
+// verbRow is one row of the action-verb allowlist table (design
+// decision #1): the CLI entry point the verb spawns, its target shape,
+// its execution mode (implement flips to sync for a dry preview), and
+// the refusal rungs it enforces before any spawn. A verb without a row
+// does not exist for the HTTP surface — no row, no spawn.
+type verbRow struct {
+	entry     string
+	shape     targetShape
+	mode      execMode
+	dry       bool // honors {"dry":true} by flipping the mode to sync
+	backPress bool // enforces requeue's stop-if rung
+	issueBody bool // enforces issue's form-field rung and composes its body file
+}
+
+// modeFor resolves the effective execution mode for one request.
+func (r verbRow) modeFor(req actionRequest) execMode {
+	if r.dry && req.Dry {
+		return modeSync
+	}
+	return r.mode
+}
+
+// actionVerbs is the allowlist table: verb → row (spec: "Action
+// endpoints spawn only the CLI entry points"). requeue and retriage
+// keep their original ladders byte-for-byte; each new row names a
+// vetted CLI entry point, never an arbitrary argv — a generic exec
+// endpoint would turn the allowlist into remote command execution.
+var actionVerbs = map[string]verbRow{
+	"requeue":   {entry: "implement", shape: shapeIssueRef, backPress: true},
+	"retriage":  {entry: "triage", shape: shapeIssueRef},
+	"triage":    {entry: "triage", shape: shapeIssueRef},
+	"implement": {entry: "implement", shape: shapeIssueRef, backPress: true, dry: true},
+	"review":    {entry: "review", shape: shapeIssueRef},
+	"issue":     {entry: "issue", shape: shapeRepo, issueBody: true},
+	"report":    {entry: "report", shape: shapeRepo, mode: modeSync},
+	"doctor":    {entry: "doctor", shape: shapeNone, mode: modeSync},
+	"upgrade":   {entry: "upgrade", shape: shapeNone},
 }
 
 // stopIfDefault mirrors the stop-if default the CLI's implement pipeline
@@ -42,7 +99,7 @@ var actionVerbs = map[string]string{
 const stopIfDefault = 3
 
 // actionRoute is the actions route prefix; every path under it that is
-// not one of the two verbs is a 404.
+// not a verb in the allowlist table is a 404.
 const actionRoute = "/api/board/actions/"
 
 // maxActionBody bounds an action request body read (the port is
@@ -54,19 +111,55 @@ const maxActionBody = 1 << 20
 // prose, so a partial match is malformed.
 var actionTargetPattern = regexp.MustCompile(`^([A-Za-z0-9-]+/[A-Za-z0-9._-]+)#([1-9]\d*)$`)
 
-// actionRequest is the pinned POST body of both action verbs.
+// repoTargetPattern is the pinned repo-scoped target shape owner/repo
+// (no #N), used by issue and report.
+var repoTargetPattern = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)
+
+// actionRequest is the pinned POST body of every allowlist verb: the
+// target (except for the global verbs), implement's dry preview flag,
+// and issue's four form sections.
 type actionRequest struct {
-	Target string `json:"target"`
+	Target     string `json:"target"`
+	Dry        bool   `json:"dry,omitempty"`
+	Title      string `json:"title,omitempty"`
+	Scope      string `json:"scope,omitempty"`
+	Touches    string `json:"touches,omitempty"`
+	ExitGate   string `json:"exitGate,omitempty"`
+	OutOfScope string `json:"outOfScope,omitempty"`
 }
 
-// wireStarted is the pinned 202 payload: start confirmation, the
-// factory-vocabulary command line, and the run-log location. Engine
-// vocabulary never appears here — no run ids, no step names (design
-// decision #5).
+// bodyShapeHint is the pinned "want" half of the 400 malformed-body
+// message for one row's body shape.
+func (r verbRow) bodyShapeHint() string {
+	switch {
+	case r.issueBody:
+		return `{"target": "owner/repo", "title", "scope", "touches", "exitGate", "outOfScope"}`
+	case r.shape == shapeRepo:
+		return `{"target": "owner/repo"}`
+	case r.shape == shapeNone:
+		return `{}`
+	default:
+		return `{"target": "owner/repo#N"}`
+	}
+}
+
+// wireStarted is the pinned 202 payload for detached verbs: start
+// confirmation, the factory-vocabulary command line, and the run-log
+// location. Engine vocabulary never appears here — no run ids, no step
+// names (design decision #5).
 type wireStarted struct {
 	Started bool   `json:"started"`
 	Command string `json:"command"`
 	Log     string `json:"log"`
+}
+
+// wireOutput is the pinned 200 payload for sync verbs: start
+// confirmation, the factory-vocabulary command line, and the captured
+// output of the entry point run to completion.
+type wireOutput struct {
+	Started bool   `json:"started"`
+	Command string `json:"command"`
+	Output  string `json:"output"`
 }
 
 // wireRefusal is the body every refusal carries: always `error`, plus
@@ -78,15 +171,17 @@ type wireRefusal struct {
 	ReviewURL string `json:"reviewUrl,omitempty"`
 }
 
-// handleAction serves POST /api/board/actions/<verb>. The ladder is
-// deterministic and every rung before the spawn refuses synchronously,
-// spawning nothing (spec: "Deterministic refusals spawn nothing"):
-// unknown verb 404, malformed body 400, malformed or unconfigured target
-// 409, requeue at-or-above stop-if 409 — then 202 with the started
-// command and log location.
+// handleAction serves POST /api/board/actions/<verb> from the allowlist
+// table. Every row's refusal ladder runs synchronously and read-only
+// before any spawn (spec: "Deterministic refusals spawn nothing"):
+// unknown verb 404, malformed body 400, malformed or unconfigured
+// target 409, back-pressure 409 (requeue/implement), issue's form
+// fields 400. The row's mode then decides the answer: detached 202 with
+// the started command and log location, sync 200 with the command and
+// captured output.
 func (s *server) handleAction(w http.ResponseWriter, r *http.Request) {
 	verb := strings.TrimPrefix(r.URL.Path, actionRoute)
-	cliVerb, known := actionVerbs[verb]
+	row, known := actionVerbs[verb]
 	if !known {
 		writeRefusal(w, http.StatusNotFound, "unknown action: "+verb)
 		return
@@ -100,36 +195,52 @@ func (s *server) handleAction(w http.ResponseWriter, r *http.Request) {
 	var req actionRequest
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxActionBody)).Decode(&req); err != nil {
 		writeRefusal(w, http.StatusBadRequest,
-			`malformed body: want {"target": "owner/repo#N"}`)
+			"malformed body: want "+row.bodyShapeHint())
 		return
 	}
-	if req.Target == "" {
+	if row.shape != shapeNone && req.Target == "" {
 		writeRefusal(w, http.StatusBadRequest, "malformed body: target is missing")
 		return
 	}
-	m := actionTargetPattern.FindStringSubmatch(req.Target)
-	if m == nil {
-		writeRefusal(w, http.StatusConflict,
-			fmt.Sprintf("malformed target %q: want owner/repo#N", req.Target))
-		return
-	}
-	slug, num := m[1], m[2]
-	var dir string
-	for _, t := range s.targets {
-		if t.Repo == slug {
-			dir = t.Dir
-			break
+	if row.issueBody {
+		if missing := req.missingIssueField(); missing != "" {
+			writeRefusal(w, http.StatusBadRequest,
+				"malformed body: "+missing+" is required")
+			return
 		}
 	}
-	if dir == "" {
-		writeRefusal(w, http.StatusConflict,
-			fmt.Sprintf("target %s is not configured for this dashboard", slug))
-		return
+
+	var slug, num, dir string
+	if row.shape != shapeNone {
+		switch row.shape {
+		case shapeIssueRef:
+			m := actionTargetPattern.FindStringSubmatch(req.Target)
+			if m == nil {
+				writeRefusal(w, http.StatusConflict,
+					fmt.Sprintf("malformed target %q: want owner/repo#N", req.Target))
+				return
+			}
+			slug, num = m[1], m[2]
+		case shapeRepo:
+			if !repoTargetPattern.MatchString(req.Target) {
+				writeRefusal(w, http.StatusConflict,
+					fmt.Sprintf("malformed target %q: want owner/repo", req.Target))
+				return
+			}
+			slug = req.Target
+		}
+		dir = s.dirOf(slug)
+		if dir == "" {
+			writeRefusal(w, http.StatusConflict,
+				fmt.Sprintf("target %s is not configured for this dashboard", slug))
+			return
+		}
 	}
 
-	// Requeue mirrors implement's stop-if gate with one read-only count;
-	// triage has no back-pressure gate in the CLI, so it is not checked.
-	if verb == "requeue" {
+	// Requeue and implement mirror the CLI's stop-if gate with one
+	// read-only count; triage has no back-pressure gate in the CLI, so
+	// it is not checked.
+	if row.backPress {
 		backlog, err := reviewBacklog(dir)
 		if err != nil {
 			writeRefusal(w, http.StatusInternalServerError,
@@ -154,17 +265,121 @@ func (s *server) handleAction(w http.ResponseWriter, r *http.Request) {
 			"cannot resolve the foundry executable: "+err.Error())
 		return
 	}
-	logPath := actionLogPath(verb, slug, num)
-	if err := s.spawn(dir, logPath, exe, cliVerb, dir, num); err != nil {
+	argv, command, err := row.buildArgv(exe, req, dir, num)
+	if err != nil {
 		writeRefusal(w, http.StatusInternalServerError,
-			"cannot start "+cliVerb+": "+err.Error())
+			"cannot compose the issue body: "+err.Error())
+		return
+	}
+
+	if row.modeFor(req) == modeSync {
+		out, err := execx.Capture(dir, argv[0], argv[1:]...)
+		if err != nil {
+			writeRefusal(w, http.StatusInternalServerError,
+				"cannot run "+row.entry+": "+err.Error())
+			return
+		}
+		writeJSON(w, http.StatusOK, wireOutput{
+			Started: true,
+			Command: command,
+			Output:  out,
+		})
+		return
+	}
+
+	logPath := actionLogPath(verb, slug, num)
+	if err := s.spawn(dir, logPath, argv...); err != nil {
+		writeRefusal(w, http.StatusInternalServerError,
+			"cannot start "+row.entry+": "+err.Error())
 		return
 	}
 	writeJSON(w, http.StatusAccepted, wireStarted{
 		Started: true,
-		Command: "allentv-foundry " + cliVerb + " " + dir + " " + num,
+		Command: command,
 		Log:     logPath,
 	})
+}
+
+// missingIssueField returns the first missing or empty form field of an
+// issue request — the 400 rung of issue's ladder — or "" when the form
+// is complete.
+func (r actionRequest) missingIssueField() string {
+	for _, f := range []struct{ name, value string }{
+		{"title", r.Title},
+		{"scope", r.Scope},
+		{"touches", r.Touches},
+		{"exitGate", r.ExitGate},
+		{"outOfScope", r.OutOfScope},
+	} {
+		if strings.TrimSpace(f.value) == "" {
+			return f.name
+		}
+	}
+	return ""
+}
+
+// buildArgv turns one accepted request into the CLI argv and the
+// factory-vocabulary command line the wire payload carries. The issue
+// body file is composed here — after every refusal rung — under the OS
+// temp dir, never inside a target (spec: "Issue filing ... without
+// touching the target").
+func (r verbRow) buildArgv(exe string, req actionRequest, dir, num string) ([]string, string, error) {
+	switch r.shape {
+	case shapeIssueRef:
+		argv := []string{exe, r.entry, dir, num}
+		command := "allentv-foundry " + r.entry + " " + dir + " " + num
+		if r.modeFor(req) == modeSync { // implement's dry preview
+			argv = append(argv, "--dry")
+			command += " --dry"
+		}
+		return argv, command, nil
+	case shapeRepo:
+		if r.issueBody {
+			bodyPath, err := issueBodyFile(req)
+			if err != nil {
+				return nil, "", err
+			}
+			argv := []string{exe, r.entry, dir, req.Title, "--body-file", bodyPath}
+			command := "allentv-foundry " + r.entry + " " + dir + " " +
+				strconv.Quote(req.Title) + " --body-file " + bodyPath
+			return argv, command, nil
+		}
+		return []string{exe, r.entry, dir}, "allentv-foundry " + r.entry + " " + dir, nil
+	default: // shapeNone: doctor, upgrade
+		return []string{exe, r.entry}, "allentv-foundry " + r.entry, nil
+	}
+}
+
+// issueBodyFile composes the UI form's four sections into a fresh file
+// under the OS temp dir and returns its path. The file stays for the
+// detached gh process to read; the OS temp dir cleans it up.
+func issueBodyFile(req actionRequest) (string, error) {
+	f, err := os.CreateTemp("", "foundry-issue-body-*.md")
+	if err != nil {
+		return "", err
+	}
+	body := fmt.Sprintf(
+		"## Scope\n\n%s\n\n## Touches\n\n%s\n\n## Exit gate\n\n%s\n\n## Out of scope\n\n%s\n",
+		req.Scope, req.Touches, req.ExitGate, req.OutOfScope)
+	if _, err := io.WriteString(f, body); err != nil {
+		_ = f.Close()
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+	return f.Name(), nil
+}
+
+// dirOf maps a configured target's slug to its checkout dir, "" when
+// unconfigured.
+func (s *server) dirOf(slug string) string {
+	for _, t := range s.targets {
+		if t.Repo == slug {
+			return t.Dir
+		}
+	}
+	return ""
 }
 
 // reviewBacklog counts the target's open PRs labeled factory:review
@@ -191,11 +406,18 @@ func reviewURL(slug string) string {
 
 // actionLogPath is where one action's CLI output is captured: a per-verb,
 // per-target, per-issue file under the OS temp dir, appended across
-// re-runs. The 202 payload carries it as an opaque string (design
-// decision #5); the pipeline's own logs stay in dagu's store.
+// re-runs (global verbs carry no target or issue number). The 202
+// payload carries it as an opaque string (design decision #5); the
+// pipeline's own logs stay in dagu's store.
 func actionLogPath(verb, slug, num string) string {
-	return filepath.Join(os.TempDir(),
-		fmt.Sprintf("foundry-%s-%s-%s.log", verb, strings.ReplaceAll(slug, "/", "-"), num))
+	parts := []string{"foundry", verb}
+	if slug != "" {
+		parts = append(parts, strings.ReplaceAll(slug, "/", "-"))
+	}
+	if num != "" {
+		parts = append(parts, num)
+	}
+	return filepath.Join(os.TempDir(), strings.Join(parts, "-")+".log")
 }
 
 // writeRefusal renders one refusal as the pinned JSON error body: always

@@ -18,12 +18,13 @@ import (
 type CollectFunc func(targets []Target) ([]TargetState, error)
 
 // server serves the board's routes: the JSON projection at /api/board,
-// the two action verbs at /api/board/actions/ (the enumerated
-// spawn-through-CLI carve-out of the read-only guarantee), and the
-// embedded UI (dist bundle) at / plus its asset paths, 404 elsewhere. It
-// holds no engine state, runs no mutating gh/git command itself — an
-// accepted action spawns the foundry CLI detached through the spawn seam
-// — and reaches GitHub/git read-only through the collectors' allowlist.
+// the action verbs of the allowlist table at /api/board/actions/ (the
+// enumerated spawn-through-CLI carve-out of the read-only guarantee),
+// and the embedded UI (dist bundle) at / plus its asset paths, 404
+// elsewhere. It holds no engine state, runs no mutating gh/git command
+// itself — an accepted action spawns the foundry CLI detached through
+// the spawn seam — and reaches GitHub/git read-only through the
+// collectors' allowlist.
 type server struct {
 	targets []Target
 	collect CollectFunc
