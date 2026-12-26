@@ -30,13 +30,18 @@ never writes into a target checkout, draft PRs only — humans merge.
   `internal/board`'s label/branch constants table and
   `internal/dispatch`'s hardcoded label/branch strings are one vocabulary —
   they move together (tests pin them).
-- **The board's two verbs spawn the CLI, nothing else.** `requeue`
-  (restart `implement`) and `retriage` (re-run `triage`) exist only as
-  `POST /api/board/actions/{requeue,retriage}`; the server spawns the CLI
-  detached and never runs a mutating `gh`/`git` command itself.
-  Refusals are deterministic and synchronous (400/404/409) before any
-  spawn, drawer controls require inline confirmation, and outcomes
-  surface through the board's existing ≥5 s poll.
+- **The board spawns only allowlisted CLI entry points, nothing else.**
+  Every mutation the dashboard can perform is one row of the
+  action-verb allowlist table in `internal/board`, served behind
+  `POST /api/board/actions/<verb>` (`requeue`, `retriage`, `triage`,
+  `implement`, `issue`, `review`, `report`, `doctor`, `upgrade`); each
+  row names its CLI entry point, its mode (detached → `202 {started,
+  command, log}`, sync → `200 {started, command, output}`), and its own
+  deterministic refusal ladder (400/404/409) evaluated read-only before
+  any spawn — no table row, no spawn — and the server never runs a
+  mutating `gh`/`git` command itself. Screen/drawer controls require
+  inline confirmation, and outcomes surface through the board's existing
+  ≥5 s poll.
 - **No direct `os/exec` in command packages.** All process execution goes
   through `internal/execx` (`ExecInherit`/`Capture`) — that seam is what
   makes the tests cheap. Tests swap it; production uses the default.
@@ -47,6 +52,16 @@ never writes into a target checkout, draft PRs only — humans merge.
   add-board-actions; `internal/board` gained the two action endpoints
   `POST /api/board/actions/{requeue,retriage}` (the enumerated
   spawn-through-CLI carve-out of the board's read-only guarantee).
+- Recorded for `add-ui-mode`: bare `allentv-foundry` is UI mode
+  (**BREAKING**: no args boots the dashboard from the target registry
+  `~/.config/foundry/targets`, or fails fast with usage, exit 1, no
+  port; `-h` unchanged); `dashboard <repo>…` records that registry on a
+  successful bind; the action route grew the full allowlist table (sync
+  verbs answer `200 {started, command, output}`); `internal/board`'s
+  serving seam `ServeHTTP` is exported for `cmd/foundry`'s
+  bare-invocation tests; `Usage()` (shared surface) documents both; the
+  no-args dispatch in `cmd/foundry` (shared surface) is about this
+  change.
 - **Messages and exit codes are contract.** `FOUNDRY_GATE:` verdicts,
   `FOUNDRY:`/`FOUNDRY_TRIAGE:`/`FOUNDRY_REVIEW:` lines, `allentv-foundry:`
   errors, and exit codes (gate: 0/1/2) are pinned by specs and tests —

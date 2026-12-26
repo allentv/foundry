@@ -178,6 +178,9 @@ scripts — never files.
 ## Quickstart
 
 ```sh
+allentv-foundry                              # UI mode: serve the board from the
+                                             # recorded targets (~/.config/foundry/targets)
+
 allentv-foundry doctor                       # prerequisites + foundry files
 
 # gate checks live OUTSIDE every target repo, per user:
@@ -220,6 +223,47 @@ allentv-foundry dashboard $T $T2         # several targets: one shared board
 and prints the URL — `--port` changes it. With no repo arguments it prints
 usage and exits 1 without binding a port.
 
+On a successful start it also records the targets (absolutized, one path
+per line) in the **target registry** at `~/.config/foundry/targets` —
+config outside every target. The registry is what makes bare
+`allentv-foundry` **UI mode**: no arguments boots this same board and
+prints the URL (**BREAKING**: previously bare invocation printed usage
+and exited 0). A registry that is missing, empty, or names no existing
+checkout keeps the fail-fast — usage, non-zero exit, no port bound — and
+stale lines (a deleted checkout) are skipped with a warning instead of
+bricking the default command. `-h`/`help` still print usage and exit 0.
+On a terminal the server also **opens your browser** at the printed URL;
+redirected output (scripts, CI, tests) only prints — byte-identical to a
+print-only start.
+
+### Screens
+
+The board is the landing screen; the nav reaches one screen per
+allowlisted verb (`docs/ui/` holds the images):
+
+| Screen | What it shows |
+| --- | --- |
+| Board | six columns, task cards with `k/m` chips, the drawer |
+| New task | the four `issue-task.md` sections on a configured target |
+| Run | dry-run preview of a task's plan, then an explicit confirm |
+| Review | PRs awaiting `factory:review`, one confirm away from `review` |
+| Report | `report` output for one target, rendered as text |
+| System | `doctor` check rows with fix lines; `upgrade` behind confirm |
+
+![Board](docs/ui/board.webp)
+
+![New task](docs/ui/new-task.webp)
+
+![Run](docs/ui/run.webp)
+
+![Review](docs/ui/review.webp)
+
+![Report](docs/ui/report.webp)
+
+![System before checks](docs/ui/system.webp)
+
+![System with live doctor output](docs/ui/system-checks.webp)
+
 The unit on the board is a **task**, not an issue: a factory tracking issue
 that binds child issues across repos via `owner/repo#N` references in its
 body or, when nothing binds it, a factory-labeled issue standing alone as a
@@ -244,10 +288,11 @@ artifacts themselves are never read.
 
 **Read-only, engine-invisible.** The board's own reads mutate nothing:
 collectors are restricted to read commands of `gh` and `git` — no label
-edits, no comments, no PR operations. The one carve-out is the pair of
-action endpoints below. The board and its JSON carry no workflow-engine
-vocabulary anywhere: no engine names, run ids, step names, or log paths —
-factory vocabulary only, rendered from git and GitHub alone.
+edits, no comments, no PR operations. The one carve-out is the
+**action-verb allowlist** below. The board and its JSON carry no
+workflow-engine vocabulary anywhere: no engine names, run ids, step
+names, or log paths — factory vocabulary only, rendered from git and
+GitHub alone.
 
 ### Actions
 
@@ -257,14 +302,27 @@ confirm step (the row swaps to confirm/cancel; cancel fires nothing):
 - **Requeue** — restarts `implement` for that child.
 - **Retriage** — re-runs `triage` for that child.
 
-The dashboard server spawns the `allentv-foundry` CLI itself, detached —
-`POST /api/board/actions/requeue` and `POST /api/board/actions/retriage` —
-and never runs a mutating `gh`/`git` command, so every mutation keeps
+Every mutation the board can perform is one row of a single
+**action-verb allowlist table** behind
+`POST /api/board/actions/<verb>`: `requeue`, `retriage`, `triage`,
+`implement` (with a synchronous `dry` preview), `issue`, `review`,
+`report`, `doctor`, and `upgrade`. Each row names its CLI entry point,
+its mode — detached verbs answer `202 {started, command, log}`, sync
+verbs (`report`, `doctor`, dry-run) answer `200 {started, command,
+output}` with the captured output — and its own deterministic refusal
+ladder. No table row, no spawn: an unknown verb is a 404, and a
+malformed body (400), malformed or unconfigured target (409), or
+back-pressure (409) refuses synchronously, spawning nothing.
+
+The dashboard server spawns the `allentv-foundry` CLI itself and never
+runs a mutating `gh`/`git` command, so every mutation keeps
 flowing through the CLI's gates, leases, and back-pressure. Refusals come
 back synchronously as a toast with the reason: a requeue at or above the
 review backlog refuses with the backlog size and a link to the review
 list, and an unconfigured target refuses likewise — nothing spawns on a
-refusal.
+refusal. Targets are addressed as `owner/repo#N` (or `owner/repo` for
+repo-scoped verbs) and mapped to a configured checkout server-side — the
+wire never carries a filesystem path.
 
 **Ask-first drawer.** Parked, `factory:needs-info`, and
 `factory:needs-maintainer` children lead with a plain-language ask — what
