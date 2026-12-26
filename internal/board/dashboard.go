@@ -44,11 +44,13 @@ func fail(format string, a ...any) int {
 	return 1
 }
 
-// serveHTTP binds addr, calls onBound once the listener is up (that is
+// ServeHTTP binds addr, calls onBound once the listener is up (that is
 // when the URL is printed), then serves the board until the process is
-// interrupted. It is a package variable so guard-path tests can swap it
-// and assert that no listener is ever attempted.
-var serveHTTP = func(addr string, handler http.Handler, onBound func()) error {
+// interrupted. It is the package's serving seam — a package-level
+// variable in the style of execx's seams, swapped by this package's
+// guard-path tests and by cmd/foundry's bare-invocation tests so they
+// can assert that no listener is ever attempted.
+var ServeHTTP = func(addr string, handler http.Handler, onBound func()) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
@@ -95,11 +97,26 @@ func cmdDashboard(args []string) int {
 }
 
 // serveDashboard binds the localhost port, prints the URL, and serves one
-// shared board over every configured target until interrupted.
+// shared board over every configured target until interrupted. A
+// successful bind also records the targets in the registry for the next
+// bare invocation (spec: "Localhost dashboard command with explicit
+// targets"); a registry write failure warns on stderr but keeps the
+// board serving — the board itself needs no registry.
 func serveDashboard(targets []Target, port int) int {
 	addr := net.JoinHostPort(bindHost, strconv.Itoa(port))
-	onBound := func() { fmt.Printf("http://%s\n", addr) }
-	if err := serveHTTP(addr, newServer(targets, CollectAll, spawnCLI).handler(), onBound); err != nil {
+	onBound := func() {
+		fmt.Printf("http://%s\n", addr)
+		maybeOpenBrowser("http://" + addr)
+		dirs := make([]string, len(targets))
+		for i, t := range targets {
+			dirs[i] = t.Dir
+		}
+		if err := recordTargets(dirs); err != nil {
+			fmt.Fprintf(os.Stderr,
+				"allentv-foundry: cannot record the target registry: %v\n", err)
+		}
+	}
+	if err := ServeHTTP(addr, newServer(targets, CollectAll, spawnCLI).handler(), onBound); err != nil {
 		return fail("cannot serve on %s: %v", addr, err)
 	}
 	return 0
@@ -125,21 +142,32 @@ func resolveTargets(repos []string) ([]Target, int) {
 	return targets, 0
 }
 
-// validateCheckout mirrors internal/cli's target guards and their pinned
-// messages: strip one trailing slash, require a directory, absolutize,
-// then require a git checkout.
-func validateCheckout(repo string) (string, int) {
+// checkoutDir mirrors internal/cli's target guards quietly: strip one
+// trailing slash, require a directory, absolutize, then require a git
+// checkout. The error text is exactly what validateCheckout prints — and
+// what the registry's stale-line skip reuses without failing.
+func checkoutDir(repo string) (string, error) {
 	repo = strings.TrimSuffix(repo, "/")
 	st, err := os.Stat(repo)
 	if err != nil || !st.IsDir() {
-		return "", fail("not a directory: %s", repo)
+		return "", fmt.Errorf("not a directory: %s", repo)
 	}
 	abs, err := filepath.Abs(repo)
 	if err != nil {
-		return "", fail("not a directory: %s", repo)
+		return "", fmt.Errorf("not a directory: %s", repo)
 	}
 	if _, err := captureRO(abs, "git", "rev-parse", "--git-dir"); err != nil {
-		return "", fail("not a git repository: %s", abs)
+		return "", fmt.Errorf("not a git repository: %s", abs)
+	}
+	return abs, nil
+}
+
+// validateCheckout applies the target guards in the allentv-foundry:
+// guard style, returning the exit code.
+func validateCheckout(repo string) (string, int) {
+	abs, err := checkoutDir(repo)
+	if err != nil {
+		return "", fail("%s", err.Error())
 	}
 	return abs, 0
 }

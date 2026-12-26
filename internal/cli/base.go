@@ -27,6 +27,7 @@ func Usage() {
 	fmt.Print(`allentv-foundry — local-first software factory (dagu + omp)
 
 Usage:
+  allentv-foundry                              no args: serve the board UI from the recorded targets
   allentv-foundry doctor                       check prerequisites and foundry files
   allentv-foundry issue     <repo> <title>     file an issue from foundry's template
   allentv-foundry triage    <repo> <issue>     grade + label one issue
@@ -39,6 +40,7 @@ Usage:
 
 Options:
   --dry              simulate with ` + "`dagu dry`" + ` instead of running
+  --body-file FILE   issue: use FILE as the issue body (default: bundled template)
   --gates FILE       gate checks conf for implement (default lookup, outside the
                      target repo: ~/.config/foundry/<repo-basename>.conf, then
                      ~/.config/foundry/gates.conf, then the bundled default)

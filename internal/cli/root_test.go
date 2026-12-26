@@ -156,6 +156,8 @@ func TestUsageListsEveryCommand(t *testing.T) {
 	_, out := captureStdout(t, func() int { Usage(); return 0 })
 	for _, want := range []string{
 		"allentv-foundry — local-first software factory",
+		// Task 2.5: bare invocation is UI mode (add-ui-mode BREAKING).
+		"allentv-foundry                              no args: serve the board UI from the recorded targets",
 		"allentv-foundry doctor",
 		"allentv-foundry issue     <repo> <title>",
 		"allentv-foundry triage    <repo> <issue>",
@@ -165,6 +167,7 @@ func TestUsageListsEveryCommand(t *testing.T) {
 		"allentv-foundry upgrade",
 		"allentv-foundry help | version",
 		"--dry",
+		"--body-file FILE",
 		"--gates FILE",
 		"--stop-if N",
 		"--base NAME",

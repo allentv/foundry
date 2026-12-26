@@ -18,8 +18,8 @@ import (
 func swapServe(t *testing.T, fn func(addr string, h http.Handler, onBound func()) error) *[]string {
 	t.Helper()
 	addrs := &[]string{}
-	old := serveHTTP
-	serveHTTP = func(addr string, h http.Handler, onBound func()) error {
+	old := ServeHTTP
+	ServeHTTP = func(addr string, h http.Handler, onBound func()) error {
 		*addrs = append(*addrs, addr)
 		if fn != nil {
 			return fn(addr, h, onBound)
@@ -27,7 +27,7 @@ func swapServe(t *testing.T, fn func(addr string, h http.Handler, onBound func()
 		onBound()
 		return nil
 	}
-	t.Cleanup(func() { serveHTTP = old })
+	t.Cleanup(func() { ServeHTTP = old })
 	return addrs
 }
 
@@ -206,6 +206,7 @@ func TestDashboardBindsAndPrintsURL(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // a successful bind records the registry
 			swapCapture(t, func(c call) (string, error) {
 				if strings.Join(c.args, " ") == "ls-remote --get-url origin" {
 					return "https://github.com/acme/api.git", nil
@@ -229,6 +230,59 @@ func TestDashboardBindsAndPrintsURL(t *testing.T) {
 				t.Errorf("bound addrs = %v, want [%s]", *addrs, tc.wantAddr)
 			}
 		})
+	}
+}
+
+// Task 2.2: a successful start records the (absolutized) targets in the
+// registry, one path per line.
+func TestDashboardRecordsTargetRegistry(t *testing.T) {
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	dir := t.TempDir()
+	swapCapture(t, func(c call) (string, error) {
+		if strings.Join(c.args, " ") == "ls-remote --get-url origin" {
+			return "https://github.com/acme/api.git", nil
+		}
+		return "", nil
+	})
+	swapServe(t, nil)
+	code, stdout, stderr := runCapture(t, func() int {
+		return cmdDashboard([]string{dir})
+	})
+	if code != 0 {
+		t.Fatalf("exit = %d, want 0 (stderr %q)", code, stderr)
+	}
+	if stdout == "" || stderr != "" {
+		t.Errorf("stdout = %q, stderr = %q, want the URL only on stdout", stdout, stderr)
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(xdg, "foundry", "targets"))
+	if err != nil {
+		t.Fatalf("registry not written: %v", err)
+	}
+	if want := abs + "\n"; string(raw) != want {
+		t.Errorf("registry = %q, want %q", string(raw), want)
+	}
+}
+
+// Task 2.2: the no-args fail-fast path binds nothing and writes no
+// registry.
+func TestDashboardNoArgsWritesNoRegistry(t *testing.T) {
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	addrs := swapServe(t, nil)
+	code, _, _ := runCapture(t, func() int { return cmdDashboard(nil) })
+	if code != 1 {
+		t.Errorf("exit = %d, want 1", code)
+	}
+	if len(*addrs) != 0 {
+		t.Errorf("listener attempted at %v", *addrs)
+	}
+	if _, err := os.Stat(filepath.Join(xdg, "foundry", "targets")); !os.IsNotExist(err) {
+		t.Errorf("registry stat = %v, want not-exist (no write on the fail-fast path)", err)
 	}
 }
 

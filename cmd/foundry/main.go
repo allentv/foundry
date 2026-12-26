@@ -2,7 +2,11 @@
 //
 // One binary, two audiences:
 //
-//   - users:      allentv-foundry <issue|triage|implement|review|report|dashboard|doctor|upgrade|version|help>
+//   - users:      allentv-foundry — no arguments is UI mode (BREAKING:
+//     the dashboard served from the target registry;
+//     fail-fast usage error when the registry holds no
+//     checkout). With arguments:
+//     allentv-foundry <issue|triage|implement|review|report|dashboard|doctor|upgrade|version|help>
 //   - workflows:  foundry dispatch <claim|gate|triage-decide|open-pr|review-decide|report>
 //
 // Command packages own their inventories (init() self-registration inside
@@ -25,8 +29,17 @@ func main() {
 
 func run(args []string) int {
 	if len(args) == 0 {
-		cli.Usage()
-		return 0
+		// BREAKING (add-ui-mode): bare invocation is UI mode — serve
+		// the dashboard from the target registry. With no usable
+		// recorded target it fails fast as dashboard does: full usage,
+		// the usage error, non-zero, no port bound.
+		ok, code := board.StartFromRegistry()
+		if !ok {
+			cli.Usage()
+			fmt.Fprintln(os.Stderr, "allentv-foundry: usage: allentv-foundry dashboard <repo>... [--port N]")
+			return 1
+		}
+		return code
 	}
 
 	if args[0] == "dispatch" {
