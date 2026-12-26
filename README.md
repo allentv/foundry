@@ -244,7 +244,7 @@ allowlisted verb (`docs/ui/` holds the images):
 | Screen | What it shows |
 | --- | --- |
 | Board | six columns, task cards with `k/m` chips, the drawer |
-| New task | the four `issue-task.md` sections on a configured target |
+| New task | the four `issue-task.md` sections; the target picker browses local checkouts (folder browser, slug preview) to add or remove targets without a restart |
 | Run | dry-run preview of a task's plan, then an explicit confirm |
 | Review | PRs awaiting `factory:review`, one confirm away from `review` |
 | Report | `report` output for one target, rendered as text |
@@ -306,10 +306,14 @@ Every mutation the board can perform is one row of a single
 **action-verb allowlist table** behind
 `POST /api/board/actions/<verb>`: `requeue`, `retriage`, `triage`,
 `implement` (with a synchronous `dry` preview), `issue`, `review`,
-`report`, `doctor`, and `upgrade`. Each row names its CLI entry point,
+`report`, `doctor`, `upgrade`, `add-target`, and `remove-target`.
+Each row names its CLI entry point,
 its mode — detached verbs answer `202 {started, command, log}`, sync
-verbs (`report`, `doctor`, dry-run) answer `200 {started, command,
-output}` with the captured output — and its own deterministic refusal
+verbs answer `200 {started, command,
+output}` with the captured output (`report`, `doctor`, dry-run run for
+their output; `add-target` and `remove-target` are fast config
+mutations run synchronously so the picker gets the derived slug or
+refusal immediately) — and its own deterministic refusal
 ladder. No table row, no spawn: an unknown verb is a 404, and a
 malformed body (400), malformed or unconfigured target (409), or
 back-pressure (409) refuses synchronously, spawning nothing.
@@ -321,8 +325,13 @@ back synchronously as a toast with the reason: a requeue at or above the
 review backlog refuses with the backlog size and a link to the review
 list, and an unconfigured target refuses likewise — nothing spawns on a
 refusal. Targets are addressed as `owner/repo#N` (or `owner/repo` for
-repo-scoped verbs) and mapped to a configured checkout server-side — the
-wire never carries a filesystem path.
+repo-scoped verbs) and mapped to a configured checkout server-side —
+with exactly one wire exception: `add-target`'s body carries the local
+checkout's absolute path (localhost only, never into collectors or
+`gh`/`git`); `remove-target` stays slug-addressed. An accepted add or
+remove rewrites the target registry and the running board serves the
+new set on its next poll — no restart — so the New task picker can
+onboard or drop a repo mid-session.
 
 **Ask-first drawer.** Parked, `factory:needs-info`, and
 `factory:needs-maintainer` children lead with a plain-language ask — what

@@ -34,7 +34,8 @@ never writes into a target checkout, draft PRs only — humans merge.
   Every mutation the dashboard can perform is one row of the
   action-verb allowlist table in `internal/board`, served behind
   `POST /api/board/actions/<verb>` (`requeue`, `retriage`, `triage`,
-  `implement`, `issue`, `review`, `report`, `doctor`, `upgrade`); each
+  `implement`, `issue`, `review`, `report`, `doctor`, `upgrade`,
+  `add-target`, `remove-target`); each
   row names its CLI entry point, its mode (detached → `202 {started,
   command, log}`, sync → `200 {started, command, output}`), and its own
   deterministic refusal ladder (400/404/409) evaluated read-only before
@@ -62,6 +63,12 @@ never writes into a target checkout, draft PRs only — humans merge.
   bare-invocation tests; `Usage()` (shared surface) documents both; the
   no-args dispatch in `cmd/foundry` (shared surface) is about this
   change.
+- Recorded for `add-target-onboarding`: `internal/registry` is the new
+  shared package — target-registry path/read/atomic-write, the target
+  guards, and origin-slug derivation — imported by both `internal/cli`
+  and `internal/board` (the command packages still never import each
+  other); `Usage()` (shared surface) grew the `target add` /
+  `target remove` lines.
 - **Messages and exit codes are contract.** `FOUNDRY_GATE:` verdicts,
   `FOUNDRY:`/`FOUNDRY_TRIAGE:`/`FOUNDRY_REVIEW:` lines, `allentv-foundry:`
   errors, and exit codes (gate: 0/1/2) are pinned by specs and tests —
