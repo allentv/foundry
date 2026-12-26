@@ -12,16 +12,63 @@
   box-shadow: var(--card-shadow);
 }
 
-.card:hover,
+.card:hover {
+  border-color: var(--accent);
+}
+
+/* F4: a real focus ring, equal to hover and visible across white lanes. */
 .card:focus-visible {
   border-color: var(--accent);
-  outline: none;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* F1/F6: parked cards are tinted with a full border, never a one-sided bar. */
+.cardParked {
+  border-color: var(--lane-parked);
+}
+
+.idRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .id {
   display: block;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* F1: the "needs you" marker on a parked card. */
+.pill {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--lane-parked);
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* F1: the park-reason sub-row pointing at the drawer's reason. */
+.park {
+  display: block;
+  margin-top: 4px;
+  color: var(--warn-ink);
+  font-size: 12px;
+}
+
+/* F2: relative-age meta line from the wire timestamps. */
+.meta {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -43,15 +90,34 @@
   padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #eaeef2;
-  color: #424a53;
+  background: var(--chip-bg);
+  color: var(--chip-ink);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .chipDone {
-  background: #dafbe1;
-  border-color: #aceebb;
-  color: #116329;
+  background: var(--chip-done-bg);
+  border-color: var(--chip-done-border);
+  color: var(--success-ink);
+}
+
+/* F16: chevron affordance on hover/focus, permanent at touch widths. */
+.chevron {
+  flex: none;
+  display: inline-flex;
+  color: var(--muted);
+  opacity: 0;
+}
+
+.card:hover .chevron,
+.card:focus-visible .chevron {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .chevron {
+    opacity: 1;
+  }
 }

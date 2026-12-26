@@ -1,18 +1,136 @@
 .board {
   display: flex;
+  flex-direction: column;
+  padding: 16px 20px 24px;
+}
+
+/* F10: the filter row — search plus repo pills derived from the tasks. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.search {
+  height: 32px;
+  min-width: 220px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 13px/1.4 var(--font);
+}
+
+.search::placeholder {
+  color: var(--muted);
+}
+
+.search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: 12px/1.5 var(--font-mono);
+  cursor: pointer;
+}
+
+.pill:hover {
+  border-color: var(--accent);
+}
+
+.pillActive {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.pillX {
+  flex: none;
+}
+
+.lanes {
+  display: flex;
   gap: 12px;
   align-items: flex-start;
-  padding: 16px 20px 24px;
   overflow-x: auto;
+}
+
+/* F9: the divider after Parked — a state, not the first happy-path step. */
+.divider {
+  flex: none;
+  width: 1px;
+  align-self: stretch;
+  background: var(--border);
 }
 
 .column {
   flex: 1 1 0;
   min-width: 200px;
+  min-height: calc(100vh - 140px); /* F6: lanes fill the void, not 20% of the screen */
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: var(--card-shadow);
+}
+
+/* F5: an empty workflow lane rests as a 44px expandable strip. */
+.columnCollapsed {
+  height: 44px;
+  min-height: 0;
+}
+
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 0 12px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.strip:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.strip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.stripName {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.stripCount {
+  font-variant-numeric: tabular-nums;
 }
 
 .columnHead {
@@ -22,6 +140,7 @@
   gap: 8px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
+  border-radius: 7px 7px 0 0;
 }
 
 .columnName {
@@ -30,36 +149,36 @@
   font-weight: 650;
 }
 
+/* F6/F9: Parked is the exception lane — amber header wash, "needs you"
+   suffix, warn-tinted heading; every workflow header shares one accent. */
+.column[data-column='Parked'] .columnHead {
+  background: var(--warn-bg);
+}
+
 .column[data-column='Parked'] .columnName {
-  color: #7d4e00;
+  color: var(--lane-parked);
 }
 
-.column[data-column='Inbox'] .columnName {
-  color: #424a53;
+.headSuffix {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warn-ink);
 }
 
-.column[data-column='Ready'] .columnName {
-  color: #0550ae;
-}
-
-.column[data-column='In progress'] .columnName {
-  color: #8250df;
-}
-
-.column[data-column='In review'] .columnName {
-  color: #0a6c74;
-}
-
+.column[data-column='Inbox'] .columnName,
+.column[data-column='Ready'] .columnName,
+.column[data-column='In progress'] .columnName,
+.column[data-column='In review'] .columnName,
 .column[data-column='Done'] .columnName {
-  color: #116329;
+  color: var(--accent);
 }
 
 .columnCount {
   min-width: 20px;
   padding: 0 6px;
   border-radius: 10px;
-  background: #eaeef2;
-  color: #424a53;
+  background: var(--chip-bg);
+  color: var(--chip-ink);
   font-size: 12px;
   text-align: center;
 }
@@ -75,6 +194,90 @@
   margin: 4px 2px;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* F11: the `?` cheat-sheet, styled from the shared dialog pattern
+   (scrim + centered panel + explicit close). */
+.keysOverlay {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay);
+  backdrop-filter: blur(2px);
+  z-index: 20;
+}
+
+.keysDialog {
+  position: fixed;
+  top: 18vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(380px, 92vw);
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--card-shadow);
+  z-index: 30;
+}
+
+.keysTitle {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.keysList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.keysRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.keysKey {
+  min-width: 48px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--chip-bg);
+  color: var(--chip-ink);
+  font: 12px/1.5 var(--font-mono);
+  text-align: center;
+}
+
+.keysWhat {
+  color: var(--muted);
+}
+
+.keysClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.keysClose:hover {
+  background: var(--hover);
+}
+
+.keysClose:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 @media (max-width: 760px) {

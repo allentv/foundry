@@ -246,7 +246,7 @@ allowlisted verb (`docs/ui/` holds the images):
 | Board | six columns, task cards with `k/m` chips, the drawer |
 | New task | the four `issue-task.md` sections; the target picker browses local checkouts (folder browser, slug preview) to add or remove targets without a restart |
 | Run | dry-run preview of a task's plan, then an explicit confirm |
-| Review | PRs awaiting `factory:review`, one confirm away from `review` |
+| Reviews | PRs awaiting `factory:review`, one confirm away from `review` |
 | Report | `report` output for one target, rendered as text |
 | System | `doctor` check rows with fix lines; `upgrade` behind confirm |
 
