@@ -156,5 +156,7 @@ file.
   guidance surface. Add `.agents/skills/` only when project-scoped skills
   actually exist.
 - No target-repo setup files (`templates/` are *copied by users* or used
-  via `gh issue create --body-file`, never installed).
+  via `gh issue create --body-file`, never installed;
+  `templates/workflows/` holds session-start playbook templates for the
+  daily workflows — issue-independent, never installed either).
 - No merge automation, ever — humans merge.

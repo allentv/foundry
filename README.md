@@ -42,7 +42,9 @@ foundry/
 │   └── prompts/              # implement prompt
 ├── policy/CHARTER.md         # human-owned rules: protected paths, tiers, stop conditions
 ├── extension/index.ts        # in-session charter gate, loaded via omp --extension
-├── templates/                # issue body template (never installed into a target)
+├── templates/                # issue body + workflow playbook templates (never
+│                             # installed into a target; workflows/ carries the
+│                             # daily-driver presets and durability protocol)
 ├── openspec/                 # spec-driven change artifacts
 └── .github/workflows/        # lint: pinned golangci-lint + webui freshness on push/PR;
                               # release: vet + test + freshness + 4-platform binaries
