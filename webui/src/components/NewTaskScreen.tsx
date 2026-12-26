@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAction } from '../action'
 import styles from './Screen.module.css'
+import { TargetPicker } from './TargetPicker'
 import { Toast } from './Toast'
 import type { Board } from '../types'
 
@@ -54,34 +55,18 @@ export function NewTaskScreen({ board }: { board: Board | null }) {
       </p>
       <Toast toast={toast} />
       <div className={styles.card}>
-        <div className={styles.row}>
-          <label className={styles.label} htmlFor="new-task-target">
-            Target
+        <TargetPicker targets={targets} value={target} onChange={setChosen} />
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="new-task-title">
+            Title
           </label>
-          <select
-            id="new-task-target"
-            className={styles.select}
-            value={target}
-            onChange={(event) => setChosen(event.target.value)}
-          >
-            {targets.map((slug) => (
-              <option key={slug} value={slug}>
-                {slug}
-              </option>
-            ))}
-          </select>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="new-task-title">
-              Title
-            </label>
-            <input
-              id="new-task-title"
-              className={styles.input}
-              type="text"
-              value={form.title}
-              onChange={(event) => update('title', event.target.value)}
-            />
-          </div>
+          <input
+            id="new-task-title"
+            className={styles.input}
+            type="text"
+            value={form.title}
+            onChange={(event) => update('title', event.target.value)}
+          />
         </div>
         <div className={styles.field}>
           <label className={styles.label} htmlFor="new-task-scope">

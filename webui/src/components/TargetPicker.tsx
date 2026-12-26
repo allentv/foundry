@@ -1,0 +1,105 @@
+import { useId, useState } from 'react'
+import { useAction } from '../action'
+import { FolderBrowser } from './FolderBrowser'
+import styles from './Screen.module.css'
+import { Toast } from './Toast'
+
+interface TargetPickerProps {
+  targets: string[]
+  value: string
+  onChange: (slug: string) => void
+}
+
+// TargetPicker is the New task screen's target chooser: one pill per
+// configured target (selected via aria-pressed, removed behind the
+// inline confirm), plus the "Add target…" affordance that opens the
+// folder browser. Both mutations obey the confirm-refusal-poll
+// contract: cancel sends nothing, refusals toast without changing the
+// chip list, and an accepted add/remove surfaces its success toast
+// immediately while the chip list itself follows the board's poll.
+export function TargetPicker({ targets, value, onChange }: TargetPickerProps) {
+  const labelId = useId()
+  const [removing, setRemoving] = useState<string | null>(null)
+  const [browserOpen, setBrowserOpen] = useState(false)
+  const { sending, toast, setToast, act } = useAction()
+
+  async function remove(slug: string) {
+    const outcome = await act('remove-target', { target: slug })
+    setRemoving(null)
+    if (outcome?.kind === 'output') {
+      setToast({ kind: 'ok', text: `Target removed — ${outcome.output}` })
+    }
+  }
+
+  return (
+    <div className={styles.field}>
+      <span className={styles.label} id={labelId}>
+        Target
+      </span>
+      <Toast toast={toast} />
+      {targets.length === 0 && (
+        <p className={styles.empty}>No target configured yet — add one to file tasks.</p>
+      )}
+      <ul className={styles.picker} aria-labelledby={labelId}>
+        {targets.map((slug) => (
+          <li key={slug} className={styles.chipItem}>
+            <button
+              type="button"
+              className={styles.chip}
+              aria-pressed={value === slug}
+              disabled={sending}
+              onClick={() => onChange(slug)}
+            >
+              {slug}
+            </button>
+            <button
+              type="button"
+              className={styles.chipRemove}
+              aria-label={`Remove ${slug}`}
+              disabled={sending}
+              onClick={() => setRemoving(slug)}
+            >
+              &times;
+            </button>
+          </li>
+        ))}
+        <li className={styles.chipItem}>
+          <button
+            type="button"
+            className={`${styles.chip} ${styles.chipAdd}`}
+            disabled={sending}
+            onClick={() => setBrowserOpen(true)}
+          >
+            Add target…
+          </button>
+        </li>
+      </ul>
+
+      {removing !== null && (
+        <div className={styles.confirm}>
+          <span>Remove {removing} from this board?</span>
+          <button
+            type="button"
+            className={styles.btn}
+            disabled={sending}
+            onClick={() => void remove(removing)}
+          >
+            Confirm
+          </button>
+          <button type="button" className={styles.btn} onClick={() => setRemoving(null)}>
+            Cancel
+          </button>
+        </div>
+      )}
+
+      <FolderBrowser
+        open={browserOpen}
+        onOpenChange={setBrowserOpen}
+        onAdded={(slug) => {
+          setBrowserOpen(false)
+          setToast({ kind: 'ok', text: `Target added — ${slug}` })
+        }}
+      />
+    </div>
+  )
+}

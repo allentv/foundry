@@ -52,3 +52,20 @@ export interface ActionRefusal {
   backlog?: number
   reviewUrl?: string
 }
+
+// The read-only directory listing behind the onboarding picker (the
+// one GET that is navigation, never board or target data): names as
+// data, checkouts marked with the slug derived from their origin
+// remote (null when no usable origin exists).
+export interface FSEntry {
+  name: string
+  dir: boolean
+  checkout: boolean
+  slug: string | null
+}
+
+export interface FSListing {
+  path: string
+  truncated: boolean
+  entries: FSEntry[]
+}

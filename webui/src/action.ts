@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { ActionRefusal, ActionStarted } from './types'
+import type { ActionRefusal, ActionStarted, FSListing } from './types'
 
 // The shared half of the confirm-refusal-poll contract every screen obeys:
 // the screen owns the inline confirm step, this module owns the POST, the
@@ -39,6 +39,23 @@ export async function postAction(
   return typeof data.output === 'string'
     ? { kind: 'output', output: data.output }
     : { kind: 'started', started: data }
+}
+
+// fetchListing reads the board's directory listing for the onboarding
+// picker — a GET, so it sits outside the confirm-refusal contract (it
+// mutates nothing). Any failure yields null; the browser renders its
+// own inline error with the recovery hint.
+export async function fetchListing(path?: string): Promise<FSListing | null> {
+  try {
+    const query = path === undefined ? '' : `?path=${encodeURIComponent(path)}`
+    const response = await fetch(`/api/board/fs${query}`)
+    if (!response.ok) {
+      return null
+    }
+    return (await response.json()) as FSListing
+  } catch {
+    return null
+  }
 }
 
 // startedText mirrors the drawer's toast for the 202 payload: the

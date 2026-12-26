@@ -1,4 +1,18 @@
-import type { Board, Task } from '../types'
+import type { Board, FSListing, Task } from '../types'
+
+// A picker listing: one plain folder, one checkout with a derived slug,
+// one checkout without a usable origin, and a hostile name that must
+// render as text.
+export const fixtureListing: FSListing = {
+  path: '/home/dev',
+  truncated: false,
+  entries: [
+    { name: 'notes', dir: true, checkout: false, slug: null },
+    { name: 'api', dir: true, checkout: true, slug: 'acme/api' },
+    { name: 'orphan', dir: true, checkout: true, slug: null },
+    { name: '<img onerror=alert(1)>', dir: true, checkout: false, slug: null },
+  ],
+}
 
 // Fixture matching the pinned /api/board wire contract: six columns in
 // display order, tasks across columns (In review left empty for the empty
