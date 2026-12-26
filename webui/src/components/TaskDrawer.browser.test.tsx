@@ -9,6 +9,32 @@ import type { Task } from '../types'
 
 afterEach(cleanup)
 
+// One actionable child, its own ref — a single Requeue control for the
+// real key pipeline to exercise (F28).
+const soloTask: Task = {
+  id: 'acme/api#99',
+  title: 'Escape confirm',
+  column: 'Inbox',
+  progress: { done: 0, total: 1 },
+  children: [
+    {
+      id: '#51',
+      repo: 'acme/api',
+      title: 'Child',
+      column: 'Ready',
+      parkReasons: [],
+      receipt: '',
+      labels: ['factory:ready'],
+      prUrl: '',
+    },
+  ],
+}
+
+function SoloDrawer() {
+  const [task, setTask] = useState<Task | null>(soloTask)
+  return <TaskDrawer task={task} onClose={() => setTask(null)} />
+}
+
 function FocusHarness() {
   const [task, setTask] = useState<Task | null>(drawerTask)
   return (
@@ -48,10 +74,30 @@ it('traps keyboard focus inside the drawer through the real event pipeline', asy
 it('closes the drawer on a real Escape key press', async () => {
   render(<FocusHarness />)
   await expect.element(page.getByRole('dialog')).toBeInTheDocument()
-  expect(screen.getByText('#22')).not.toBeNull()
+  expect(screen.getByText('acme/web#22')).not.toBeNull()
 
   await userEvent.keyboard('{Escape}')
 
   await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
-  expect(screen.queryByText('#22')).toBeNull()
+  expect(screen.queryByText('acme/web#22')).toBeNull()
+})
+
+it('Escape cancels a pending confirm without closing the dialog (F28)', async () => {
+  render(<SoloDrawer />)
+  await expect.element(page.getByRole('dialog')).toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: /^Requeue/ }))
+  expect(
+    screen.getByText('Requeue this task? It restarts implement from the issue.'),
+  ).not.toBeNull()
+
+  await userEvent.keyboard('{Escape}')
+
+  // The confirm step cancelled…
+  expect(screen.queryByText('Requeue this task? It restarts implement from the issue.')).toBeNull()
+  // …the Radix dialog stays, and focus is back on the invoking button.
+  await expect.element(page.getByRole('dialog')).toBeInTheDocument()
+  await waitFor(() => {
+    expect(document.activeElement?.textContent).toContain('Requeue')
+  })
 })
