@@ -26,9 +26,11 @@ it('lands on the board and switches screens through the real nav', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Board' }))
   await expect.element(page.getByText('acme/api#10')).toBeInTheDocument()
 
-  // The nav never posts: every request so far is the board read.
+  // The nav itself never posts — the only extra call is the Report
+  // screen's auto-run on mount (F106), which is product behavior, not
+  // navigation traffic.
   for (const [url] of fetchMock.mock.calls) {
-    expect(url).toBe('/api/board')
+    expect(url === '/api/board' || url === '/api/board/actions/report').toBe(true)
   }
 })
 
@@ -41,6 +43,16 @@ it('cancelling the New task confirmation sends no request through the real pipel
 
   await userEvent.click(screen.getByRole('button', { name: 'New task' }))
   await expect.element(page.getByRole('button', { name: 'Create task' })).toBeInTheDocument()
+
+  // The confirm step needs an explicit target and all five fields —
+  // nothing is preselected and validation runs before anything sends
+  // (F45/F38).
+  await userEvent.click(screen.getByRole('button', { name: 'acme/api' }))
+  await userEvent.fill(screen.getByLabelText('Title'), 'Add rate limiting')
+  await userEvent.fill(screen.getByLabelText('Scope'), 'Bound requests per minute.')
+  await userEvent.fill(screen.getByLabelText('Touches'), 'middleware/rate.ts')
+  await userEvent.fill(screen.getByLabelText('Exit gate'), 'pnpm test green')
+  await userEvent.fill(screen.getByLabelText('Out of scope'), 'Auth changes.')
 
   await userEvent.click(screen.getByRole('button', { name: 'Create task' }))
   await expect.element(page.getByRole('button', { name: 'Confirm' })).toBeInTheDocument()

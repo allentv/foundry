@@ -1,6 +1,7 @@
-// The pinned /api/board wire contract. Every key is always present in the
-// response; these types are how untrusted fields reach components as text
-// or (prUrl) an href.
+// The pinned /api/board wire contract. Every core key is always present
+// in the response; the additive timestamp fields are omitempty on the
+// wire (optional here) — these types are how untrusted fields reach
+// components as text or (prUrl) an href.
 
 export interface Progress {
   done: number
@@ -16,6 +17,12 @@ export interface Child {
   receipt: string
   labels: string[]
   prUrl: string
+  // RFC3339 timestamps, omitempty on the wire (F34 park age, F86 PR age):
+  // parkedAt is the latest park-reason comment time while parked;
+  // prOpenedAt the linked PR's creation; mergedAt the linked PR's merge.
+  parkedAt?: string
+  prOpenedAt?: string
+  mergedAt?: string
 }
 
 export interface Task {
@@ -24,6 +31,9 @@ export interface Task {
   column: string
   progress: Progress
   children: Child[]
+  // RFC3339 creation time of the root issue, omitempty on the wire
+  // (F2 card meta line: "parked 2d" / "done 3h" from task timestamps).
+  createdAt?: string
 }
 
 export interface Board {

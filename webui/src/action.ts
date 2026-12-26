@@ -12,6 +12,9 @@ export interface ToastState {
   text: string
   backlog?: number
   reviewUrl?: string
+  // The 202 payload's raw command and log location, rendered only inside
+  // the toast's Run-log disclosure — never as the message (F22/F44/F73).
+  details?: { command: string; log: string }
 }
 
 export type ActionOutcome =
@@ -58,17 +61,36 @@ export async function fetchListing(path?: string): Promise<FSListing | null> {
   }
 }
 
-// startedText mirrors the drawer's toast for the 202 payload: the
-// factory-vocabulary command and the opaque log location.
-export function startedText(started: ActionStarted): string {
-  return `202 started — ${started.command} (run log: ${started.log})`
+// startedText is the plain-language start toast: one product verb, the
+// target when the body carries one. Callers pass `done` when the
+// destination belongs in the message ("… — watch it on the board");
+// the command and log ride along as ToastState.details for the
+// disclosure (decisions 2026-12-26: engine-invisible toasts).
+const START_LABEL: Record<string, string> = {
+  requeue: 'Requeue',
+  retriage: 'Re-triage',
+  implement: 'Implement',
+  triage: 'Triage',
+  issue: 'Task created',
+  review: 'Review',
+  upgrade: 'Upgrade',
+}
+
+export function startedText(verb: string, body: Record<string, unknown>): string {
+  const what = START_LABEL[verb] ?? verb
+  const target = typeof body.target === 'string' ? ` for ${body.target}` : ''
+  return `${what}${what.endsWith('created') ? '' : ' started'}${target}`
 }
 
 export function useAction() {
   const [sending, setSending] = useState(false)
   const [toast, setToast] = useState<ToastState | null>(null)
 
-  async function act(verb: string, body: Record<string, unknown>): Promise<ActionOutcome | null> {
+  async function act(
+    verb: string,
+    body: Record<string, unknown>,
+    done?: string,
+  ): Promise<ActionOutcome | null> {
     setSending(true)
     setToast(null)
     try {
@@ -76,17 +98,24 @@ export function useAction() {
       if (outcome.kind === 'refusal') {
         setToast({
           kind: 'error',
-          text: outcome.refusal?.error ?? `HTTP ${outcome.status}`,
+          // Pinned plain language for the body-less fallback (F26).
+          text: outcome.refusal?.error ?? `Factory refused (${outcome.status})`,
           backlog: outcome.refusal?.backlog,
           reviewUrl: outcome.refusal?.reviewUrl,
         })
       } else if (outcome.kind === 'started') {
-        setToast({ kind: 'ok', text: startedText(outcome.started) })
+        setToast({
+          kind: 'ok',
+          text: done ?? startedText(verb, body),
+          details: { command: outcome.started.command, log: outcome.started.log },
+        })
       }
       return outcome
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      setToast({ kind: 'error', text: `Action request failed — ${message}` })
+    } catch {
+      setToast({
+        kind: 'error',
+        text: "Couldn't reach the local board — is the dashboard running?",
+      })
       return null
     } finally {
       setSending(false)

@@ -1,12 +1,59 @@
-/* Native-CSS design tokens shared by every component's CSS module. */
+/* Native-CSS design tokens shared by every component's CSS module.
+   Every color any screen renders comes from this sheet (F17, F35, F51,
+   F65, F108) — screen stylesheets carry no literals. */
 :root {
+  /* palette roles */
   --bg: #f4f5f7;
   --panel: #ffffff;
   --ink: #1f2328;
   --muted: #656d76;
   --border: #d0d7de;
   --accent: #0969da;
+  --accent-strong: #0550ae; /* filled-primary hover */
+  --on-accent: #ffffff; /* text on filled accent */
+  /* Control-boundary contrast: 3.06:1 on panel — the 1.4.11 floor
+     #d0d7de only reaches 1.45:1 (F53, F68). */
+  --control-border: #8c959f;
+
+  /* the deliberate page font stack (F69) — referenced, never restated */
+  --font: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+
+  /* surfaces */
+  --panel-alt: #f6f8fa; /* F108 — pre output, check rows, receipts */
+  --hover: #f6f8fa; /* F65 — hover/selected fill */
+  --overlay: rgba(31, 35, 40, 0.5); /* dialog scrim — deepened, F66 */
+  --scrim: rgba(31, 35, 40, 0.35); /* drawer scrim */
+  --drawer-shadow: -8px 0 24px rgba(31, 35, 40, 0.12);
   --card-shadow: 0 1px 2px rgba(31, 35, 40, 0.08);
+
+  /* board lane headings (F17, F18) */
+  --lane-parked: #7d4e00;
+  --lane-inbox: #424a53;
+  --lane-ready: #0550ae;
+  --lane-progress: #8250df;
+  --lane-review: #0a6c74;
+  --lane-done: #116329;
+
+  /* chips, badges, toasts (F17, F35) */
+  --chip-bg: #eaeef2;
+  --chip-ink: #424a53;
+  --chip-done-bg: #dafbe1;
+  --chip-done-border: #aceebb;
+  --success-ink: #116329;
+  --warn-bg: #fff8c5;
+  --warn-ink: #7d4e00;
+  --info-bg: #ddf4ff;
+  --info-ink: #0550ae;
+  --violet-bg: #fbefff;
+  --violet-ink: #8250df;
+  --teal-bg: #e6f6f4;
+  --teal-ink: #0a6c74;
+
+  /* status (F65) */
+  --danger: #cf222e;
+  --danger-bg: #ffebe9;
+  --danger-strong: #b42318;
+
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -23,10 +70,5 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font:
-    14px/1.45 -apple-system,
-    'Segoe UI',
-    Helvetica,
-    Arial,
-    sans-serif;
+  font: 14px/1.45 var(--font);
 }

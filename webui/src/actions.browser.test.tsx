@@ -12,10 +12,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function rowFor(childId: string): HTMLElement {
-  const row = screen.getByText(childId).closest('li')
+function rowFor(ref: string): HTMLElement {
+  const row = screen.getByText(ref).closest('li')
   if (!row) {
-    throw new Error(`no drawer row for ${childId}`)
+    throw new Error(`no drawer row for ${ref}`)
   }
   return row
 }
@@ -26,7 +26,9 @@ function rowFor(childId: string): HTMLElement {
 const runLog = (n: number) => `/home/allen/.local/state/foundry/runs/${n}.log`
 
 async function openConfirm(row: HTMLElement, name: 'Requeue' | 'Re-triage') {
-  await userEvent.click(within(row).getByRole('button', { name }))
+  // The button carries its consequence sublabel after F21 — match the
+  // verb as the accessible name's prefix.
+  await userEvent.click(within(row).getByRole('button', { name: new RegExp(`^${name}`) }))
   await waitFor(() => {
     expect(within(row).getByRole('button', { name: 'Confirm' })).not.toBeNull()
   })
@@ -36,7 +38,9 @@ it('a parked child leads with the ask and keeps the raw reason directly below', 
   render(<TaskDrawer task={drawerTask} onClose={() => {}} />)
   await expect.element(page.getByRole('dialog')).toBeInTheDocument()
 
-  const ask = screen.getByText('The factory stopped — address the reason below, then Requeue.')
+  const ask = screen.getByText(
+    'The factory stopped — address the reason on the issue, then Requeue.',
+  )
   const reason = screen.getByText('needs a human decision')
 
   // Ask first, raw park reason immediately below it.
@@ -52,7 +56,7 @@ it('needs-info and needs-maintainer children ask for the hand-back; a ready chil
   expect(screen.getByText('Confirm or reproduce the report below, then Re-triage.')).not.toBeNull()
 
   // A child awaiting nothing gets no ask line.
-  const readyRow = rowFor('#22')
+  const readyRow = rowFor('acme/web#22')
   for (const fragment of ['factory stopped', 'open question', 'Confirm or reproduce']) {
     expect(readyRow.textContent).not.toContain(fragment)
   }
@@ -62,7 +66,7 @@ it('an In review child offers the review link and no mutating control', async ()
   render(<TaskDrawer task={actionsTask} onClose={() => {}} />)
   await expect.element(page.getByRole('dialog')).toBeInTheDocument()
 
-  const row = rowFor('#40')
+  const row = rowFor('acme/web#40')
   const link = within(row).getByRole('link', { name: 'Review pull request' })
   expect(link.getAttribute('href')).toBe('https://github.com/acme/web/pull/40')
   expect(within(row).queryByRole('button')).toBeNull()
@@ -77,8 +81,8 @@ it('board cards stay action-free: no request-sending control, clicking a card po
   await expect.element(page.getByText('acme/api#10')).toBeInTheDocument()
 
   // The board tier carries no action control of any kind.
-  expect(screen.queryByRole('button', { name: 'Requeue' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'Re-triage' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Requeue/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /^Re-triage/ })).toBeNull()
 
   await userEvent.click(page.getByText('acme/api#10'))
   await expect.element(page.getByRole('dialog')).toBeInTheDocument()
@@ -98,11 +102,11 @@ it('cancelling the inline confirmation sends no request', async () => {
   render(<TaskDrawer task={actionsTask} onClose={() => {}} />)
   await expect.element(page.getByRole('dialog')).toBeInTheDocument()
 
-  const row = rowFor('#22')
+  const row = rowFor('acme/web#22')
   await openConfirm(row, 'Requeue')
   await userEvent.click(within(row).getByRole('button', { name: 'Cancel' }))
   await waitFor(() => {
-    expect(within(row).getByRole('button', { name: 'Requeue' })).not.toBeNull()
+    expect(within(row).getByRole('button', { name: /^Requeue/ })).not.toBeNull()
   })
 
   expect(fetchMock).not.toHaveBeenCalled()
@@ -124,7 +128,7 @@ it('confirm fires exactly one requeue POST with the pinned body and toasts the s
   render(<TaskDrawer task={actionsTask} onClose={() => {}} />)
   await expect.element(page.getByRole('dialog')).toBeInTheDocument()
 
-  const row = rowFor('#22')
+  const row = rowFor('acme/web#22')
   await openConfirm(row, 'Requeue')
   await userEvent.click(within(row).getByRole('button', { name: 'Confirm' }))
 
@@ -137,9 +141,14 @@ it('confirm fires exactly one requeue POST with the pinned body and toasts the s
 
   await waitFor(() => {
     expect(screen.getByRole('alert').textContent).toContain(
-      '202 started — allentv-foundry implement /home/allen/work/web 22',
+      'Requeue started for acme/web#22 — watch it on the board',
     )
   })
+  // The raw command and log stay behind the Run-log disclosure (F22):
+  // present in details, absent from the message itself.
+  const okAlert = screen.getByRole('alert')
+  expect(okAlert.querySelector('span')?.textContent).not.toContain('allentv-foundry')
+  expect(okAlert.querySelector('details')?.textContent).toContain('allentv-foundry implement')
   expect(fetchMock).toHaveBeenCalledTimes(1)
 })
 
@@ -158,7 +167,7 @@ it('confirm fires exactly one retriage POST with the pinned body', async () => {
   render(<TaskDrawer task={actionsTask} onClose={() => {}} />)
   await expect.element(page.getByRole('dialog')).toBeInTheDocument()
 
-  const row = rowFor('#31')
+  const row = rowFor('acme/api#31')
   await openConfirm(row, 'Re-triage')
   await userEvent.click(within(row).getByRole('button', { name: 'Confirm' }))
 
@@ -170,9 +179,12 @@ it('confirm fires exactly one retriage POST with the pinned body', async () => {
 
   await waitFor(() => {
     expect(screen.getByRole('alert').textContent).toContain(
-      '202 started — allentv-foundry triage /home/allen/work/api 31',
+      'Re-triage started for acme/api#31 — watch it on the board',
     )
   })
+  const triageAlert = screen.getByRole('alert')
+  expect(triageAlert.querySelector('span')?.textContent).not.toContain('allentv-foundry')
+  expect(triageAlert.querySelector('details')?.textContent).toContain('allentv-foundry triage')
   expect(fetchMock).toHaveBeenCalledTimes(1)
 })
 
@@ -192,7 +204,7 @@ it('a back-pressure refusal toasts the reason and the review link, then restores
   render(<TaskDrawer task={actionsTask} onClose={() => {}} />)
   await expect.element(page.getByRole('dialog')).toBeInTheDocument()
 
-  const row = rowFor('#22')
+  const row = rowFor('acme/web#22')
   await openConfirm(row, 'Requeue')
   await userEvent.click(within(row).getByRole('button', { name: 'Confirm' }))
 
@@ -202,14 +214,14 @@ it('a back-pressure refusal toasts the reason and the review link, then restores
     )
   })
   const link = within(screen.getByRole('alert')).getByRole('link', {
-    name: 'Open review queue',
+    name: 'Open GitHub review list',
   })
   expect(link.getAttribute('href')).toBe(reviewUrl)
 
   // Exactly one POST; the refusal changed nothing and the row is ready
   // to try again.
   expect(fetchMock).toHaveBeenCalledTimes(1)
-  expect(within(row).getByRole('button', { name: 'Requeue' })).not.toBeNull()
+  expect(within(row).getByRole('button', { name: /^Requeue/ })).not.toBeNull()
   expect(within(row).queryByRole('button', { name: 'Confirm' })).toBeNull()
 })
 

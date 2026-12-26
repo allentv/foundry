@@ -1,5 +1,9 @@
 import type { Board, FSListing, Task } from '../types'
 
+// Relative timestamps computed once at module load so ages rendered via
+// formatAge stay stable within a test run (F2/F34/F86 wire fields).
+const ago = (days: number) => new Date(Date.now() - days * 864e5).toISOString()
+
 // A picker listing: one plain folder, one checkout with a derived slug,
 // one checkout without a usable origin, and a hostile name that must
 // render as text.
@@ -27,6 +31,7 @@ export const fixtureBoard: Board = {
       title: 'Waiting on a human',
       column: 'Parked',
       progress: { done: 0, total: 1 },
+      createdAt: ago(6),
       children: [],
     },
     {
@@ -34,6 +39,7 @@ export const fixtureBoard: Board = {
       title: 'Ship <script>alert(1)</script> checkout',
       column: 'Inbox',
       progress: { done: 0, total: 2 },
+      createdAt: ago(4),
       children: [
         {
           id: '#22',
@@ -51,6 +57,7 @@ export const fixtureBoard: Board = {
           title: 'Human gate',
           column: 'Parked',
           parkReasons: ['needs a human decision'],
+          parkedAt: ago(2),
           receipt: 'approved 2026-12-20',
           labels: ['factory:needs-human'],
           prUrl: '',
@@ -62,6 +69,7 @@ export const fixtureBoard: Board = {
       title: 'Triage the new issue',
       column: 'Inbox',
       progress: { done: 0, total: 1 },
+      createdAt: ago(1),
       children: [],
     },
     {
@@ -69,6 +77,7 @@ export const fixtureBoard: Board = {
       title: 'Draft the API spec',
       column: 'Ready',
       progress: { done: 0, total: 1 },
+      createdAt: ago(3),
       children: [],
     },
     {
@@ -76,6 +85,7 @@ export const fixtureBoard: Board = {
       title: 'Wire the router',
       column: 'In progress',
       progress: { done: 1, total: 3 },
+      createdAt: ago(5),
       children: [],
     },
     {
@@ -83,6 +93,7 @@ export const fixtureBoard: Board = {
       title: 'Merged feature',
       column: 'Done',
       progress: { done: 1, total: 1 },
+      createdAt: ago(9),
       children: [],
     },
   ],
@@ -99,6 +110,7 @@ export const hostileBoard: Board = {
       title: '<script>window.__pwned = true</script>',
       column: 'Inbox',
       progress: { done: 0, total: 1 },
+      createdAt: ago(3),
       children: [
         {
           id: '#9',
@@ -106,6 +118,7 @@ export const hostileBoard: Board = {
           title: 'Risky child',
           column: 'Parked',
           parkReasons: ['<img src=x onerror="window.__pwned = true">'],
+          parkedAt: ago(1),
           receipt: '<iframe src=evil.example>',
           labels: ['factory:needs-human'],
           prUrl: '',
@@ -127,6 +140,7 @@ export const actionsTask: Task = {
   title: 'Waiting on a human',
   column: 'Inbox',
   progress: { done: 0, total: 4 },
+  createdAt: ago(4),
   children: [
     {
       id: '#22',
@@ -166,6 +180,7 @@ export const actionsTask: Task = {
       parkReasons: [],
       receipt: 'draft PR open',
       labels: ['factory:review'],
+      prOpenedAt: ago(2),
       prUrl: 'https://github.com/acme/web/pull/40',
     },
   ],
@@ -183,6 +198,7 @@ export const reviewBoard: Board = {
       title: 'Split the parser',
       column: 'Inbox',
       progress: { done: 0, total: 1 },
+      createdAt: ago(2),
       children: [
         {
           id: '#33',
@@ -192,6 +208,7 @@ export const reviewBoard: Board = {
           parkReasons: [],
           receipt: '',
           labels: ['factory:review'],
+          prOpenedAt: ago(1),
           prUrl: 'https://github.com/acme/api/pull/51',
         },
       ],

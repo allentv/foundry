@@ -13,7 +13,7 @@
 
 .title {
   margin: 0;
-  font-size: 15px;
+  font-size: 18px; /* clear step above 14px body — 1.29:1 (F55, F92) */
   font-weight: 650;
 }
 
@@ -56,7 +56,8 @@
 
 .btn {
   padding: 5px 12px;
-  border: 1px solid var(--border);
+  min-height: 36px; /* F67/F127 target floor */
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   background: var(--panel);
   color: var(--ink);
@@ -64,9 +65,10 @@
   cursor: pointer;
 }
 
+/* Neutral secondary hover: plain buttons must not cosmetically become
+   the primary (F119). */
 .btn:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--hover);
 }
 
 .btn:disabled {
@@ -74,16 +76,139 @@
   cursor: default;
 }
 
+/* Filled accent primary (F92, F119): weight distinguishes the primary
+   control from links and secondary buttons at a glance. */
 .btnPrimary {
+  background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--on-accent);
   font-weight: 600;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+/* Screen 3 — New task (F37–F55): grouped two-column card, sticky action
+   row so the CTA clears 768px, plain-word inline errors, the confirm
+   spinner, and the hover/focus-only remove chip. `.nt` marks every rule
+   added for this screen. */
+.ntGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ntGroupTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.ntGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+
+.ntLabelRow {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.ntReq {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.ntHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ntError {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ntCode {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.ntActions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 8px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.ntSpinner {
+  display: inline-block;
+  vertical-align: -2px;
+  animation: nt-spin 0.9s linear infinite;
+}
+
+@keyframes nt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ntSpinner {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .ntGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* F49: the remove × inside the creation form stays out of sight until
+   its chip is hovered or the control itself takes focus, and always
+   keeps a 24px hit area. */
+.ntChipRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  opacity: 0;
+}
+
+.chipItem .ntChipRemove:disabled {
+  opacity: 0;
+}
+
+.chipItem:hover .ntChipRemove,
+.ntChipRemove:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .chipItem .ntChipRemove {
+    opacity: 1;
+  }
 }
 
 .label {
@@ -95,7 +220,7 @@
 .input,
 .select,
 .textarea {
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   background: var(--panel);
   color: var(--ink);
@@ -126,12 +251,171 @@
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #f6f8fa;
+  background: var(--panel-alt);
   font: 12px/1.5 var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 420px;
   overflow-y: auto;
+}
+
+/* Report screen (F100–F110): per-target stamp + freshness marker,
+   structured section rows with badges beside the raw-output disclosure,
+   and the inline hint / disabled-reason copy. */
+.repHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.repReason {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.repRunning {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.repRegion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.repHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.repStamp {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.repAge {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font: 12px/1.5 var(--font-mono);
+  color: var(--ink);
+}
+
+/* Over a minute old the freshness line dims and carries a worded
+   marker — never color alone (F104). */
+.repAge[data-stale] {
+  color: var(--muted);
+}
+
+.repStale {
+  font: 650 12px/1.4 var(--font);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+.repRerun {
+  min-height: 24px; /* inline freshness action — WCAG 2.2 floor */
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.repFailed {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 13px;
+}
+
+.repBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.repSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.repSectionTitle {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.repRows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--panel-alt);
+  font-size: 13px;
+}
+
+.repRow[data-detail] {
+  margin-left: 18px;
+}
+
+.repRowLabel {
+  flex: 1;
+  min-width: 0;
+  font: 12px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.repBadge {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--chip-bg);
+  color: var(--chip-ink);
+  font: 600 12px/1.6 var(--font-mono);
+}
+
+.repBadge[data-unknown] {
+  color: var(--muted);
+}
+
+.repRaw {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.repRaw summary {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .empty {
@@ -176,7 +460,166 @@
   overflow-wrap: anywhere;
 }
 
+/* Review screen (fix wave F82–F98): head lines, per-row evidence and
+   state chips, batch toolbar, and the loading/empty/failure states that
+   never claim "empty" without data. */
+.revHead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.revCount {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.revHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.revToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.revHints {
+  font: 12px/1.4 var(--font-mono);
+  color: var(--muted);
+}
+
+.revState {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.revState[data-kind='busy'] {
+  background: var(--info-bg);
+  color: var(--info-ink);
+}
+
+.revState[data-kind='wait'] {
+  background: var(--chip-bg);
+  color: var(--chip-ink);
+}
+
+.revState[data-kind='bad'] {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.revEvidence {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.revParent {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px; /* WCAG 2.2 target floor (F99) */
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+  text-align: left;
+}
+
+.revParent:hover {
+  text-decoration: underline;
+}
+
+.revGates {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.revDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.revDot[data-gate='pass'] {
+  background: var(--success-ink);
+}
+
+.revDot[data-gate='review'] {
+  background: var(--lane-review);
+}
+
+.revDot[data-gate='needs-human'] {
+  background: var(--danger);
+}
+
+.revFoot {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.revEmpty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.revSkeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.revSkeletonLine {
+  display: block;
+  height: 34px;
+  border-radius: 6px;
+  background: var(--panel-alt);
+}
+
+.revSkeletonLine:last-child {
+  width: 72%;
+}
+
+.revError {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+.revToastWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.revLinkIcon {
+  margin-left: 5px;
+  flex-shrink: 0;
+}
+
 .rowLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px; /* WCAG 2.2 target floor (F99) */
   color: var(--accent);
   font-size: 13px;
   white-space: nowrap;
@@ -184,6 +627,101 @@
 
 .rowPlan {
   flex-basis: 100%;
+}
+/* Run screen additions (F70–F81): row identity labels, state and
+   in-flight chips, ghost-primary preview, progress reveal, retry row,
+   footer strip. Everything .run-prefixed so the shared vocabulary above
+   stays untouched. */
+.runKind {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-alt);
+  color: var(--muted);
+  font: 600 12px/1.6 var(--font-mono);
+  white-space: nowrap;
+}
+
+.runState {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font: 12px/1.6 var(--font-mono);
+  white-space: nowrap;
+}
+
+.runRunning {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 1px solid var(--info-ink);
+  border-radius: 999px;
+  background: var(--info-bg);
+  color: var(--info-ink);
+  font: 12px/1.6 var(--font-mono);
+  white-space: nowrap;
+}
+
+.runSimulating {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Ghost-primary (F75): the read-only preview reads as the row's primary
+   control via accent border + accent text, while the mutating Triage
+   stays on the shared secondary .btn. */
+.runGhost {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.runLog {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+
+.runLogLabel {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.runLogPath {
+  font: 12px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+  user-select: all; /* one click selects the whole path — copyable (F72) */
+}
+
+.runRetryRow {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.runRetryRow > div {
+  flex: 1 1 auto;
+}
+
+.runCardActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.runFooter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font: 12px/1.6 var(--font-mono);
 }
 
 .planActions {
@@ -209,31 +747,322 @@
   gap: 2px 10px;
   padding: 6px 10px;
   border-radius: 6px;
-  background: #f6f8fa;
+  background: var(--panel-alt);
   font-size: 13px;
 }
 
+/* Task drawer slice: the recommended action (Requeue) as a filled accent
+   primary (F21). Element-qualified so it outranks the drawer's neutral
+   .actionBtn regardless of stylesheet order; colors stay on tokens. */
+button.actionBtnPrimary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+button.actionBtnPrimary:hover:not(:disabled) {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: var(--on-accent);
+}
+
 .checkBadge {
-  font: 600 11px/1.6 var(--font-mono);
+  font: 600 12px/1.6 var(--font-mono); /* status word never the smallest (F128) */
   color: var(--muted);
 }
 
 .check[data-status='ok'] .checkBadge {
-  color: #116329;
+  color: var(--success-ink);
 }
 
 .check[data-status='fail'] {
-  background: #ffebe9;
+  background: var(--danger-bg);
 }
 
 .check[data-status='fail'] .checkBadge {
-  color: #cf222e;
+  color: var(--danger);
 }
 
 .fix {
   grid-column: 2;
   font: 12px/1.45 var(--font-mono);
   overflow-wrap: anywhere;
+}
+
+/* System screen (F112–F127): header strip, verdict banner, grouped
+   checks, framed recovery steps, upgrade phases. All .sys-prefixed so
+   the shared blocks above stay untouched. */
+
+.sysStrip {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sysStripItem + .sysStripItem::before {
+  content: '·';
+  margin: 0 8px;
+  color: var(--muted);
+}
+
+.sysUpgrade {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sysUpgradeRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sysVersion {
+  font: 12px/1.5 var(--font-mono);
+  color: var(--muted);
+}
+
+.sysEffect {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sysKbdHint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sysKbd {
+  font: 600 12px/1.4 var(--font-mono);
+  padding: 0 5px;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.sysPhase {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-alt);
+  font-size: 13px;
+}
+
+.sysPhaseOk {
+  background: var(--chip-done-bg);
+  border-color: var(--chip-done-border);
+  color: var(--success-ink);
+}
+
+.sysPhaseWarn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.sysPhaseLog summary {
+  cursor: pointer;
+  text-decoration: underline;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+}
+
+.sysPhaseLog pre {
+  flex-basis: 100%;
+}
+
+.sysResults {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sysStale {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 13px;
+}
+
+.sysVerdict {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-alt);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.sysVerdictFail {
+  color: var(--danger);
+}
+
+.sysVerdictOk {
+  color: var(--success-ink);
+}
+
+.sysVerdictNote {
+  color: var(--warn-ink);
+}
+
+.sysVerdictMuted {
+  color: var(--muted);
+}
+
+.sysHelp {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.sysHelp p {
+  margin: 0;
+}
+
+.sysHelpNote {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sysHelp summary,
+.sysPaths summary {
+  cursor: pointer;
+  min-height: 24px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sysLegendRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.sysLegendBadge {
+  font: 600 12px/1.6 var(--font-mono);
+  min-width: 44px;
+}
+
+.sysLegendRow [data-status='ok'] {
+  color: var(--success-ink);
+}
+
+.sysLegendRow [data-status='fail'] {
+  color: var(--danger);
+}
+
+.sysLegendRow [data-status='note'] {
+  color: var(--muted);
+}
+
+.sysGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sysGroupTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.sysCheckBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sysCheckRaw {
+  font: 12px/1.45 var(--font-mono);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.sysFix {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sysFixText {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sysFixLabel {
+  font: 600 12px/1.45 var(--font);
+  color: var(--muted);
+}
+
+.sysCopy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px 6px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.sysCopy:hover {
+  background: var(--hover);
+}
+
+.sysCopied {
+  font: 600 12px/1.4 var(--font);
+  color: var(--success-ink);
+}
+
+.sysPaths {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Coarse-pointer floors for this screen's controls (F127); the shared
+   .btn already sits at 36px for fine pointers. */
+@media (pointer: coarse) {
+  .sysTouch {
+    min-height: 44px;
+  }
+
+  .sysCopy {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 .toast {
@@ -247,13 +1076,13 @@
 }
 
 .toast[data-kind='ok'] {
-  background: #dafbe1;
-  color: #116329;
+  background: var(--chip-done-bg);
+  color: var(--success-ink);
 }
 
 .toast[data-kind='error'] {
-  background: #ffebe9;
-  color: #cf222e;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .toastText {
@@ -266,9 +1095,45 @@
 }
 
 .toastLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px; /* WCAG 2.2 target floor (F99) */
   color: inherit;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* The disclosure that keeps commands and log paths out of the message
+   (F22/F73): reachable, never primary. */
+.toastDetails {
+  font-size: 12px;
+}
+
+.toastDetails summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.toastDetails code {
+  display: block;
+  font: 12px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.toastClose {
+  margin-left: auto;
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.toastClose:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
 }
 
 /* Onboarding (add-target-onboarding): the target pill row, the folder
@@ -332,7 +1197,7 @@
 }
 
 .chipRemove:hover:not(:disabled) {
-  color: #cf222e;
+  color: var(--danger);
 }
 
 .chipRemove:disabled {
@@ -343,7 +1208,8 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(31, 35, 40, 0.35);
+  background: var(--overlay);
+  backdrop-filter: blur(2px); /* F66: the modal owns attention */
   z-index: 20;
 }
 
@@ -381,9 +1247,9 @@
 
 .close {
   flex: none;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border);
+  width: 40px;
+  height: 40px; /* F67 touch floor */
+  border: 1px solid var(--control-border);
   border-radius: 6px;
   background: var(--panel);
   color: var(--muted);
@@ -454,12 +1320,7 @@
 }
 
 .entryBtn:hover {
-  background: #f6f8fa;
-}
-
-.entryBtn[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: #f6f8fa;
+  background: var(--hover);
 }
 
 .entryName {
@@ -473,12 +1334,12 @@
 }
 
 .entrySlug[data-noslug] {
-  color: #cf222e;
+  color: var(--danger);
 }
 
 .entryHint {
   flex: none;
-  font-size: 11px;
+  font-size: 12px; /* 12 px floor (F52) */
   color: var(--muted);
 }
 
@@ -487,6 +1348,193 @@
   color: var(--muted);
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+/* Folder browser (F56–F69): every new rule is .fb-prefixed so the
+   shared entry styles above stay untouched. */
+
+.fbRow {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 40px; /* F67 entry rows */
+}
+
+.fbRow .entryName {
+  flex: 1;
+  min-width: 0;
+}
+
+.fbRow:hover {
+  border-color: var(--control-border); /* F68: hover needs a 3:1 border */
+}
+
+.fbRow[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.fbCheckout {
+  background: var(--panel-alt); /* F61: checkouts lift off the list */
+  border-color: var(--border);
+}
+
+.fbCheckoutLi {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.fbCheckoutLi > .fbRow {
+  flex: 1;
+  min-width: 0;
+}
+
+.fbGlyph,
+.fbChevron {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--muted);
+}
+
+.fbRow .entryHint {
+  visibility: hidden; /* F61: hint only on hover/focus */
+}
+
+.fbRow:hover .entryHint,
+.fbRow:focus-visible .entryHint {
+  visibility: visible;
+}
+
+.fbOnBoard {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--chip-bg);
+  color: var(--chip-ink);
+  font-size: 12px;
+}
+
+.fbOpen {
+  flex: none;
+  align-self: center;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.fbOpen:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.fbFile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px; /* F67 entry rows */
+}
+
+.fbCrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+}
+
+.fbCrumb {
+  padding: 4px 3px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font: 12px/1.5 var(--font-mono);
+  cursor: pointer;
+}
+
+.fbCrumb:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.fbCrumb[aria-current='true'] {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.fbCrumbSep {
+  color: var(--muted);
+  font-size: 12px;
+  user-select: none;
+}
+
+.fbRecents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fbRecentsLabel {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fbRecentsList {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fbRecent {
+  min-height: 26px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-alt);
+  color: var(--ink);
+  font: 12px/1.5 var(--font-mono);
+  cursor: pointer;
+}
+
+.fbRecent:hover {
+  border-color: var(--accent);
+}
+
+.fbCount {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fbNote {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.fbCrumb:focus-visible,
+.fbRecent:focus-visible,
+.fbOpen:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .browserFoot {
@@ -509,7 +1557,7 @@
 }
 
 .selectionSlug[data-noslug] {
-  color: #cf222e;
+  color: var(--danger);
 }
 
 .selectionPath {
@@ -520,7 +1568,7 @@
 
 .browserError {
   margin: 0;
-  color: #cf222e;
+  color: var(--danger);
   font-size: 13px;
   line-height: 1.45;
 }
