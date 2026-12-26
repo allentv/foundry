@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { useAction } from '../action'
 import { TargetPicker } from './TargetPicker'
+import { Toast } from './Toast'
 import type { FSListing } from '../types'
 
 afterEach(() => {
@@ -124,4 +126,52 @@ it('add flow: browser → confirm → 200 toasts, and the chip list follows the 
   // The board's poll delivers the new target set; the chips follow.
   rerender(<TargetPicker targets={['acme/api', 'acme/new']} value="acme/api" onChange={onChange} />)
   expect(screen.getByRole('button', { name: 'acme/new' })).not.toBeNull()
+})
+
+it('with nothing picked it shows the choose-a-target placeholder', () => {
+  stubFetch()
+  render(<TargetPicker targets={['acme/api', 'acme/web']} value="" onChange={vi.fn()} />)
+  expect(screen.getByText('choose a target')).not.toBeNull()
+  expect(screen.getByRole('button', { name: 'acme/api' }).getAttribute('aria-pressed')).toBe(
+    'false',
+  )
+  expect(screen.getByRole('button', { name: 'acme/web' }).getAttribute('aria-pressed')).toBe(
+    'false',
+  )
+})
+
+it('a picker given the screen slot adds no toast region of its own', async () => {
+  const fetchMock = stubFetch()
+  fetchMock.mockResolvedValueOnce(refusal({ error: 'cannot remove the last configured target' }))
+
+  function Screen() {
+    const action = useAction()
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => action.setToast({ kind: 'ok', text: 'Task created for acme/web' })}
+        >
+          seed toast
+        </button>
+        <TargetPicker action={action} targets={['acme/api']} value="acme/api" onChange={vi.fn()} />
+        <Toast toast={action.toast} />
+      </>
+    )
+  }
+
+  render(<Screen />)
+  fireEvent.click(screen.getByRole('button', { name: 'seed toast' }))
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove acme/api' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  await waitFor(() =>
+    expect(screen.getByRole('alert').textContent).toContain(
+      'cannot remove the last configured target',
+    ),
+  )
+  // The refusal replaced the seeded toast in the single screen slot —
+  // the picker itself rendered no second role="alert" region.
+  expect(screen.getAllByRole('alert')).toHaveLength(1)
 })

@@ -1,13 +1,28 @@
 import { useId, useState } from 'react'
 import { useAction } from '../action'
+import type { ActionOutcome, ToastState } from '../action'
 import { FolderBrowser } from './FolderBrowser'
 import styles from './Screen.module.css'
 import { Toast } from './Toast'
+
+// The screen-level slot a screen hands its TargetPicker (F46): one
+// sending flag, one toast state, one act() — so add/remove outcomes
+// land in the screen's single role="alert" region instead of a second
+// one owned by the picker.
+export interface ActionSlot {
+  sending: boolean
+  toast: ToastState | null
+  setToast: (toast: ToastState | null) => void
+  act: (verb: string, body: Record<string, unknown>, done?: string) => Promise<ActionOutcome | null>
+}
 
 interface TargetPickerProps {
   targets: string[]
   value: string
   onChange: (slug: string) => void
+  // F46: screens pass their slot in; rendered standalone, the picker
+  // keeps a private one of its own.
+  action?: ActionSlot
 }
 
 // TargetPicker is the New task screen's target chooser: one pill per
@@ -17,11 +32,18 @@ interface TargetPickerProps {
 // contract: cancel sends nothing, refusals toast without changing the
 // chip list, and an accepted add/remove surfaces its success toast
 // immediately while the chip list itself follows the board's poll.
-export function TargetPicker({ targets, value, onChange }: TargetPickerProps) {
+// With no `action` prop the picker owns a private toast slot; screens
+// pass theirs in so the screen keeps exactly one (F46).
+export function TargetPicker({ targets, value, onChange, action }: TargetPickerProps) {
   const labelId = useId()
+  const hintId = useId()
   const [removing, setRemoving] = useState<string | null>(null)
   const [browserOpen, setBrowserOpen] = useState(false)
-  const { sending, toast, setToast, act } = useAction()
+  const local = useAction()
+  const { sending, toast, setToast, act } = action ?? local
+  // F45: until the user picks, nothing is selected — the placeholder
+  // says so instead of a silent first-target default.
+  const choosing = targets.length > 0 && value === ''
 
   async function remove(slug: string) {
     const outcome = await act('remove-target', { target: slug })
@@ -36,11 +58,20 @@ export function TargetPicker({ targets, value, onChange }: TargetPickerProps) {
       <span className={styles.label} id={labelId}>
         Target
       </span>
-      <Toast toast={toast} />
+      {action === undefined && <Toast toast={toast} />}
       {targets.length === 0 && (
         <p className={styles.empty}>No target configured yet — add one to file tasks.</p>
       )}
-      <ul className={styles.picker} aria-labelledby={labelId}>
+      {choosing && (
+        <p className={styles.ntHint} id={hintId}>
+          choose a target
+        </p>
+      )}
+      <ul
+        className={styles.picker}
+        aria-labelledby={labelId}
+        aria-describedby={choosing ? hintId : undefined}
+      >
         {targets.map((slug) => (
           <li key={slug} className={styles.chipItem}>
             <button
@@ -54,7 +85,7 @@ export function TargetPicker({ targets, value, onChange }: TargetPickerProps) {
             </button>
             <button
               type="button"
-              className={styles.chipRemove}
+              className={`${styles.chipRemove} ${styles.ntChipRemove}`}
               aria-label={`Remove ${slug}`}
               disabled={sending}
               onClick={() => setRemoving(slug)}
@@ -95,6 +126,7 @@ export function TargetPicker({ targets, value, onChange }: TargetPickerProps) {
       <FolderBrowser
         open={browserOpen}
         onOpenChange={setBrowserOpen}
+        configured={targets}
         onAdded={(slug) => {
           setBrowserOpen(false)
           setToast({ kind: 'ok', text: `Target added — ${slug}` })
