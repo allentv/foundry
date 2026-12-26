@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/allentv/foundry/webui"
 )
@@ -20,21 +21,32 @@ type CollectFunc func(targets []Target) ([]TargetState, error)
 // server serves the board's routes: the JSON projection at /api/board,
 // the action verbs of the allowlist table at /api/board/actions/ (the
 // enumerated spawn-through-CLI carve-out of the read-only guarantee),
-// and the embedded UI (dist bundle) at / plus its asset paths, 404
-// elsewhere. It holds no engine state, runs no mutating gh/git command
+// the read-only directory listing at /api/board/fs (the onboarding
+// picker's navigation), and the embedded UI (dist bundle) at / plus its
+// asset paths, 404 elsewhere. It holds no engine state, runs no mutating gh/git command
 // itself — an accepted action spawns the foundry CLI detached through
 // the spawn seam — and reaches GitHub/git read-only through the
 // collectors' allowlist.
 type server struct {
-	targets []Target
-	collect CollectFunc
-	spawn   SpawnFunc
+	mu sync.RWMutex
+	// targets is the live set, swapped wholesale by refreshTargets
+	// (never mutated in place); regStamp is the registry version it
+	// was last resolved from.
+	targets  []Target
+	regStamp regStamp
+	collect  CollectFunc
+	spawn    SpawnFunc
 }
 
 // newServer builds the handler around the given targets, collector, and
 // spawn seam (production: spawnCLI).
 func newServer(targets []Target, collect CollectFunc, spawn SpawnFunc) *server {
-	return &server{targets: targets, collect: collect, spawn: spawn}
+	return &server{
+		targets:  targets,
+		regStamp: stampRegistry(),
+		collect:  collect,
+		spawn:    spawn,
+	}
 }
 
 // handler returns the server's route mux.
@@ -42,6 +54,7 @@ func (s *server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/board", s.handleBoard)
 	mux.HandleFunc(actionRoute, s.handleAction)
+	mux.HandleFunc(fsRoute, s.handleFS)
 	mux.HandleFunc("/", s.handleIndex)
 	return mux
 }
@@ -87,14 +100,19 @@ type wireChild struct {
 // handleBoard serves the JSON board: columns in display order, tasks
 // sorted by column display order then id so the response is deterministic.
 func (s *server) handleBoard(w http.ResponseWriter, r *http.Request) {
-	states, err := s.collect(s.targets)
+	// Pick up any registry change (accepted target action, terminal
+	// edit) before projecting; the stat is the poll's only extra cost
+	// when nothing changed.
+	s.refreshTargets(false)
+	targets := s.targetsSnapshot()
+	states, err := s.collect(targets)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	board := buildBoard(states)
-	board.Targets = make([]string, 0, len(s.targets))
-	for _, t := range s.targets {
+	board.Targets = make([]string, 0, len(targets))
+	for _, t := range targets {
 		board.Targets = append(board.Targets, t.Repo)
 	}
 	sort.Strings(board.Targets)

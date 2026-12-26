@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/allentv/foundry/internal/execx"
+	"github.com/allentv/foundry/internal/registry"
 )
 
 // SpawnFunc launches the foundry CLI for an accepted action: argv is
@@ -42,14 +43,16 @@ const (
 
 // targetShape is the target addressing one verb's body carries:
 // owner/repo#N (issue/PR-scoped verbs), owner/repo (repo-scoped verbs),
-// or nothing (global verbs take an empty body). The server maps a slug
-// to a configured target's Dir — a filesystem path is never accepted
-// from the client.
+// an absolute filesystem path (add-target's body — the wire's single
+// path exception, localhost only; every other verb maps a slug to a
+// configured target's Dir), or nothing (global verbs take an empty
+// body).
 type targetShape int
 
 const (
 	shapeIssueRef targetShape = iota
 	shapeRepo
+	shapePath
 	shapeNone
 )
 
@@ -60,6 +63,7 @@ const (
 // does not exist for the HTTP surface — no row, no spawn.
 type verbRow struct {
 	entry     string
+	sub       string // CLI subcommand after entry (target add|remove)
 	shape     targetShape
 	mode      execMode
 	dry       bool // honors {"dry":true} by flipping the mode to sync
@@ -90,6 +94,12 @@ var actionVerbs = map[string]verbRow{
 	"report":    {entry: "report", shape: shapeRepo, mode: modeSync},
 	"doctor":    {entry: "doctor", shape: shapeNone, mode: modeSync},
 	"upgrade":   {entry: "upgrade", shape: shapeNone},
+	// The onboarding rows (add-target-onboarding): sync because the
+	// screen needs the derived slug/refusal immediately; each still
+	// spawns only its CLI entry point (spec: "Runtime target onboarding
+	// actions").
+	"add-target":    {entry: "target", sub: "add", shape: shapePath, mode: modeSync},
+	"remove-target": {entry: "target", sub: "remove", shape: shapeRepo, mode: modeSync},
 }
 
 // stopIfDefault mirrors the stop-if default the CLI's implement pipeline
@@ -120,6 +130,7 @@ var repoTargetPattern = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`)
 // and issue's four form sections.
 type actionRequest struct {
 	Target     string `json:"target"`
+	Path       string `json:"path,omitempty"` // add-target's body only
 	Dry        bool   `json:"dry,omitempty"`
 	Title      string `json:"title,omitempty"`
 	Scope      string `json:"scope,omitempty"`
@@ -134,6 +145,8 @@ func (r verbRow) bodyShapeHint() string {
 	switch {
 	case r.issueBody:
 		return `{"target": "owner/repo", "title", "scope", "touches", "exitGate", "outOfScope"}`
+	case r.shape == shapePath:
+		return `{"path": "/absolute/path"}`
 	case r.shape == shapeRepo:
 		return `{"target": "owner/repo"}`
 	case r.shape == shapeNone:
@@ -198,7 +211,7 @@ func (s *server) handleAction(w http.ResponseWriter, r *http.Request) {
 			"malformed body: want "+row.bodyShapeHint())
 		return
 	}
-	if row.shape != shapeNone && req.Target == "" {
+	if row.shape != shapeNone && row.shape != shapePath && req.Target == "" {
 		writeRefusal(w, http.StatusBadRequest, "malformed body: target is missing")
 		return
 	}
@@ -211,30 +224,71 @@ func (s *server) handleAction(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var slug, num, dir string
-	if row.shape != shapeNone {
-		switch row.shape {
-		case shapeIssueRef:
-			m := actionTargetPattern.FindStringSubmatch(req.Target)
-			if m == nil {
-				writeRefusal(w, http.StatusConflict,
-					fmt.Sprintf("malformed target %q: want owner/repo#N", req.Target))
-				return
-			}
-			slug, num = m[1], m[2]
-		case shapeRepo:
-			if !repoTargetPattern.MatchString(req.Target) {
-				writeRefusal(w, http.StatusConflict,
-					fmt.Sprintf("malformed target %q: want owner/repo", req.Target))
-				return
-			}
-			slug = req.Target
+	switch row.shape {
+	case shapeIssueRef:
+		m := actionTargetPattern.FindStringSubmatch(req.Target)
+		if m == nil {
+			writeRefusal(w, http.StatusConflict,
+				fmt.Sprintf("malformed target %q: want owner/repo#N", req.Target))
+			return
 		}
-		dir = s.dirOf(slug)
-		if dir == "" {
+		slug, num = m[1], m[2]
+		if dir = s.dirOf(slug); dir == "" {
 			writeRefusal(w, http.StatusConflict,
 				fmt.Sprintf("target %s is not configured for this dashboard", slug))
 			return
 		}
+	case shapeRepo:
+		if !repoTargetPattern.MatchString(req.Target) {
+			writeRefusal(w, http.StatusConflict,
+				fmt.Sprintf("malformed target %q: want owner/repo", req.Target))
+			return
+		}
+		slug = req.Target
+		if dir = s.dirOf(slug); dir == "" {
+			writeRefusal(w, http.StatusConflict,
+				fmt.Sprintf("target %s is not configured for this dashboard", slug))
+			return
+		}
+		// remove-target's last-target rung: the running board must
+		// always keep one renderable target (direct CLI use is not
+		// bound by this — only the server refuses).
+		if row.sub == "remove" && len(s.targetsSnapshot()) == 1 {
+			writeRefusal(w, http.StatusConflict,
+				"cannot remove the last configured target")
+			return
+		}
+	case shapePath:
+		// add-target's ladder, all read-only before any spawn.
+		if req.Path == "" {
+			writeRefusal(w, http.StatusBadRequest, "malformed body: path is missing")
+			return
+		}
+		if !filepath.IsAbs(req.Path) {
+			writeRefusal(w, http.StatusBadRequest,
+				"malformed body: path must be absolute: "+req.Path)
+			return
+		}
+		abs, err := registry.CheckoutDir(req.Path)
+		if err != nil {
+			writeRefusal(w, http.StatusConflict, err.Error())
+			return
+		}
+		if slug, err = registry.Slug(abs); err != nil {
+			writeRefusal(w, http.StatusConflict, err.Error())
+			return
+		}
+		for _, line := range registry.Read() {
+			if strings.TrimSuffix(line, "/") == abs {
+				writeRefusal(w, http.StatusConflict, "already configured: "+abs)
+				return
+			}
+		}
+		if s.dirOf(slug) != "" {
+			writeRefusal(w, http.StatusConflict, "already configured: "+slug)
+			return
+		}
+		dir = filepath.Dir(abs) // sync run's cwd; the path itself is argv
 	}
 
 	// Requeue and implement mirror the CLI's stop-if gate with one
@@ -278,6 +332,12 @@ func (s *server) handleAction(w http.ResponseWriter, r *http.Request) {
 			writeRefusal(w, http.StatusInternalServerError,
 				"cannot run "+row.entry+": "+err.Error())
 			return
+		}
+		if row.entry == "target" {
+			// The sync CLI run just rewrote the registry; adopt it
+			// now so the next poll serves the new set (spec:
+			// "Accepted target changes apply without restart").
+			s.refreshTargets(true)
 		}
 		writeJSON(w, http.StatusOK, wireOutput{
 			Started: true,
@@ -344,7 +404,18 @@ func (r verbRow) buildArgv(exe string, req actionRequest, dir, num string) ([]st
 				strconv.Quote(req.Title) + " --body-file " + bodyPath
 			return argv, command, nil
 		}
-		return []string{exe, r.entry, dir}, "allentv-foundry " + r.entry + " " + dir, nil
+		argv := []string{exe, r.entry}
+		if r.sub != "" {
+			argv = append(argv, r.sub)
+		}
+		command := "allentv-foundry " + r.entry
+		if r.sub != "" {
+			command += " " + r.sub
+		}
+		return append(argv, dir), command + " " + dir, nil
+	case shapePath: // target add — the wire's one filesystem path
+		argv := []string{exe, r.entry, r.sub, req.Path}
+		return argv, "allentv-foundry " + r.entry + " " + r.sub + " " + req.Path, nil
 	default: // shapeNone: doctor, upgrade
 		return []string{exe, r.entry}, "allentv-foundry " + r.entry, nil
 	}
@@ -372,9 +443,10 @@ func issueBodyFile(req actionRequest) (string, error) {
 }
 
 // dirOf maps a configured target's slug to its checkout dir, "" when
-// unconfigured.
+// unconfigured. Reads go through the snapshot lock — the live set can
+// change under an in-flight action.
 func (s *server) dirOf(slug string) string {
-	for _, t := range s.targets {
+	for _, t := range s.targetsSnapshot() {
 		if t.Repo == slug {
 			return t.Dir
 		}
