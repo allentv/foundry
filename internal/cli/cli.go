@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/allentv/foundry/internal/execx"
+	"github.com/allentv/foundry/internal/registry"
 )
 
 // fail prints an allentv-foundry-prefixed message to stderr (the wrapper's
@@ -125,17 +126,9 @@ func (o options) applyBase() {
 // absolutized path). On failure it prints the oracle message and returns
 // ("", 1).
 func validateRepo(repo string) (string, int) {
-	repo = strings.TrimSuffix(repo, "/")
-	st, err := os.Stat(repo)
-	if err != nil || !st.IsDir() {
-		return "", fail("not a directory: %s", repo)
-	}
-	abs, err := filepath.Abs(repo)
+	abs, err := registry.CheckoutDir(repo)
 	if err != nil {
-		return "", fail("not a directory: %s", repo)
-	}
-	if _, err := execx.Capture(abs, "git", "rev-parse", "--git-dir"); err != nil {
-		return "", fail("not a git repository: %s", abs)
+		return "", fail("%s", err.Error())
 	}
 	return abs, 0
 }

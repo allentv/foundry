@@ -1,15 +1,15 @@
 package board
 
 import (
-	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/allentv/foundry/internal/registry"
 )
 
 // Commands maps a board subcommand name to its handler. Populated by
@@ -111,7 +111,7 @@ func serveDashboard(targets []Target, port int) int {
 		for i, t := range targets {
 			dirs[i] = t.Dir
 		}
-		if err := recordTargets(dirs); err != nil {
+		if err := registry.Record(dirs); err != nil {
 			fmt.Fprintf(os.Stderr,
 				"allentv-foundry: cannot record the target registry: %v\n", err)
 		}
@@ -133,7 +133,7 @@ func resolveTargets(repos []string) ([]Target, int) {
 		if code != 0 {
 			return nil, code
 		}
-		name, err := remoteRepoName(abs)
+		name, err := registry.Slug(abs)
 		if err != nil {
 			return nil, fail("%s: %v", abs, err)
 		}
@@ -142,70 +142,13 @@ func resolveTargets(repos []string) ([]Target, int) {
 	return targets, 0
 }
 
-// checkoutDir mirrors internal/cli's target guards quietly: strip one
-// trailing slash, require a directory, absolutize, then require a git
-// checkout. The error text is exactly what validateCheckout prints — and
-// what the registry's stale-line skip reuses without failing.
-func checkoutDir(repo string) (string, error) {
-	repo = strings.TrimSuffix(repo, "/")
-	st, err := os.Stat(repo)
-	if err != nil || !st.IsDir() {
-		return "", fmt.Errorf("not a directory: %s", repo)
-	}
-	abs, err := filepath.Abs(repo)
-	if err != nil {
-		return "", fmt.Errorf("not a directory: %s", repo)
-	}
-	if _, err := captureRO(abs, "git", "rev-parse", "--git-dir"); err != nil {
-		return "", fmt.Errorf("not a git repository: %s", abs)
-	}
-	return abs, nil
-}
-
 // validateCheckout applies the target guards in the allentv-foundry:
-// guard style, returning the exit code.
+// guard style, returning the exit code. The guards themselves live in
+// the shared registry package — internal/cli applies the same ones.
 func validateCheckout(repo string) (string, int) {
-	abs, err := checkoutDir(repo)
+	abs, err := registry.CheckoutDir(repo)
 	if err != nil {
 		return "", fail("%s", err.Error())
 	}
 	return abs, 0
-}
-
-// remoteRepoName resolves a checkout's origin remote URL to its
-// owner/repo name through the read-only allowlist — the identity
-// vocabulary the bindings (owner/repo#N) are matched against.
-func remoteRepoName(dir string) (string, error) {
-	out, err := captureRO(dir, "git", "ls-remote", "--get-url", "origin")
-	if err != nil {
-		return "", errors.New("cannot read origin remote: " + err.Error())
-	}
-	// ls-remote --get-url echoes the remote's name when it does not exist.
-	if strings.TrimSpace(out) == "origin" {
-		return "", errors.New("no origin remote — the target needs a GitHub origin remote")
-	}
-	return repoFromRemoteURL(out)
-}
-
-// repoFromRemoteURL derives "owner/repo" from a remote URL: https, ssh://,
-// and scp-style (git@host:owner/repo) forms, with or without a .git suffix.
-func repoFromRemoteURL(raw string) (string, error) {
-	badURL := fmt.Errorf("cannot derive owner/repo from remote URL %q", strings.TrimSpace(raw))
-	u := strings.TrimSuffix(strings.TrimSpace(raw), ".git")
-	if i := strings.Index(u, "://"); i >= 0 {
-		rest := u[i+3:]
-		j := strings.Index(rest, "/")
-		if j < 0 {
-			return "", badURL
-		}
-		u = strings.Trim(rest[j+1:], "/")
-	} else if c := strings.Index(u, ":"); c >= 0 && (!strings.Contains(u, "/") || c < strings.Index(u, "/")) {
-		// scp-style: git@host:owner/repo — a colon before any slash.
-		u = strings.Trim(u[c+1:], "/")
-	}
-	segs := strings.Split(u, "/")
-	if len(segs) < 2 || segs[len(segs)-2] == "" {
-		return "", badURL
-	}
-	return segs[len(segs)-2] + "/" + segs[len(segs)-1], nil
 }

@@ -286,34 +286,5 @@ func TestDashboardNoArgsWritesNoRegistry(t *testing.T) {
 	}
 }
 
-// repoFromRemoteURL covers the remote-URL forms a checkout can carry.
-func TestRepoFromRemoteURL(t *testing.T) {
-	for _, tc := range []struct {
-		raw  string
-		want string
-	}{
-		{"https://github.com/acme/api.git", "acme/api"},
-		{"https://github.com/acme/api", "acme/api"},
-		{"https://github.com/acme/api/", "acme/api"},
-		{"https://user@github.com/acme/api.git", "acme/api"},
-		{"git@github.com:acme/api.git", "acme/api"},
-		{"git@github.com:acme/api", "acme/api"},
-		{"ssh://git@github.com/acme/api.git", "acme/api"},
-		{"git://github.com/acme/api.git", "acme/api"},
-	} {
-		got, err := repoFromRemoteURL(tc.raw)
-		if err != nil {
-			t.Errorf("repoFromRemoteURL(%q) error: %v", tc.raw, err)
-			continue
-		}
-		if got != tc.want {
-			t.Errorf("repoFromRemoteURL(%q) = %q, want %q", tc.raw, got, tc.want)
-		}
-	}
-
-	for _, raw := range []string{"", "origin", "acme", "https://github.com"} {
-		if got, err := repoFromRemoteURL(raw); err == nil {
-			t.Errorf("repoFromRemoteURL(%q) = %q, want error", raw, got)
-		}
-	}
-}
+// The remote-URL parsing moved to internal/registry
+// (TestSlugFromRemoteURL covers it there).

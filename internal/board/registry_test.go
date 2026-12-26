@@ -3,66 +3,13 @@ package board
 import (
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/allentv/foundry/internal/registry"
 )
 
-// Task 2.1 — write → read round-trip: recordTargets stores absolutized
-// paths, one per line, and readRegistry returns them unchanged.
-func TestRegistryRoundTrip(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	dirs := []string{"/src/api", "/src/web"}
-	if err := recordTargets(dirs); err != nil {
-		t.Fatalf("recordTargets: %v", err)
-	}
-	got := readRegistry()
-	if !reflect.DeepEqual(got, dirs) {
-		t.Errorf("readRegistry = %q, want %q", got, dirs)
-	}
-
-	raw, err := os.ReadFile(registryPath())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := "/src/api\n/src/web\n"; string(raw) != want {
-		t.Errorf("registry file = %q, want one path per line %q", string(raw), want)
-	}
-
-	// A relative input is absolutized on write.
-	if err := recordTargets([]string{"some/where"}); err != nil {
-		t.Fatalf("recordTargets relative: %v", err)
-	}
-	abs, err := filepath.Abs("some/where")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := readRegistry(); !reflect.DeepEqual(got, []string{abs}) {
-		t.Errorf("readRegistry after relative write = %q, want [%q]", got, abs)
-	}
-}
-
-// Task 2.1 — a missing or empty registry reads as no targets.
-func TestRegistryMissingOrEmpty(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if got := readRegistry(); got != nil {
-		t.Errorf("missing registry: readRegistry = %q, want nil", got)
-	}
-
-	path := registryPath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, content := range []string{"", "\n", "  \n\n\t\n"} {
-		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if got := readRegistry(); got != nil {
-			t.Errorf("registry %q: readRegistry = %q, want nil", content, got)
-		}
-	}
-}
-
+// The registry read/write round-trip tests moved to internal/registry.
 // Task 2.4 — a deleted path beside a valid one is skipped with a
 // warning and the valid target still serves; a registry of only stale
 // lines reports no usable target without ever reaching the serve seam.
@@ -120,7 +67,7 @@ func TestRegistryStaleLinesSkipped(t *testing.T) {
 // writeRegistry writes raw lines to the registry for test fixtures.
 func writeRegistry(t *testing.T, content string) {
 	t.Helper()
-	path := registryPath()
+	path := registry.Path()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}

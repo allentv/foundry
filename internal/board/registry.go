@@ -3,61 +3,9 @@ package board
 import (
 	"fmt"
 	"os"
-	"path/filepath"
-	"strings"
+
+	"github.com/allentv/foundry/internal/registry"
 )
-
-// registryPath is the target registry: ${XDG_CONFIG_HOME:-$HOME/.config}/
-// foundry/targets — one absolutized checkout path per line, plain text in
-// the character of gates.conf. The registry is configuration and lives
-// outside every target (spec: "Localhost dashboard command with
-// explicit targets").
-func registryPath() string {
-	base := os.Getenv("XDG_CONFIG_HOME")
-	if base == "" {
-		base = filepath.Join(os.Getenv("HOME"), ".config")
-	}
-	return filepath.Join(base, "foundry", "targets")
-}
-
-// recordTargets truncates-and-writes the registry with dirs,
-// absolutized, one path per line. It runs only after a successful
-// dashboard bind — the guard paths never write.
-func recordTargets(dirs []string) error {
-	lines := make([]string, 0, len(dirs))
-	for _, d := range dirs {
-		abs, err := filepath.Abs(d)
-		if err != nil {
-			return err
-		}
-		lines = append(lines, abs)
-	}
-	path := registryPath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	content := strings.Join(lines, "\n")
-	if content != "" {
-		content += "\n"
-	}
-	return os.WriteFile(path, []byte(content), 0o644)
-}
-
-// readRegistry returns the recorded paths (trimmed, blank lines
-// skipped); a missing or empty registry yields nil.
-func readRegistry() []string {
-	data, err := os.ReadFile(registryPath())
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, line := range strings.Split(string(data), "\n") {
-		if line = strings.TrimSpace(line); line != "" {
-			out = append(out, line)
-		}
-	}
-	return out
-}
 
 // usableTargets filters registry lines down to live git checkouts,
 // skipping each stale line (deleted checkout, not a directory) with a
@@ -66,7 +14,7 @@ func readRegistry() []string {
 func usableTargets(lines []string) []string {
 	valid := make([]string, 0, len(lines))
 	for _, line := range lines {
-		if abs, err := checkoutDir(line); err == nil {
+		if abs, err := registry.CheckoutDir(line); err == nil {
 			valid = append(valid, abs)
 			continue
 		}
@@ -82,7 +30,7 @@ func usableTargets(lines []string) []string {
 // the registry holds no usable target: the caller prints usage and
 // exits non-zero, no port ever bound.
 func StartFromRegistry() (ok bool, code int) {
-	lines := readRegistry()
+	lines := registry.Read()
 	if len(lines) == 0 {
 		return false, 0
 	}
