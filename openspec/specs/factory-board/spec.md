@@ -136,13 +136,13 @@ fetched on demand from GitHub.
 
 ### Requirement: Read-only guarantee
 
-The dashboard's collectors MUST perform no mutations: no label edits, no
-comments, no PR operations. Collector invocations are restricted to read
-commands of `gh` and `git`. Beyond the collectors, the only mutations the
-dashboard may perform are the two enumerated action verbs, each executed
-solely by spawning the corresponding `allentv-foundry` CLI entry point as
-a detached process — the server itself never invokes a mutating `gh` or
-`git` command, and no other HTTP endpoint mutates.
+The dashboard's collectors MUST perform no mutations: no label edits,
+no comments, no PR operations — collector invocations are restricted to
+read commands of `gh` and `git`. Beyond the collectors, the only
+mutations the dashboard may perform are those named in a single
+**action-verb allowlist**, each verb executed solely by spawning its
+`allentv-foundry` CLI entry point detached. No HTTP endpoint outside the
+allowlist mutates.
 
 #### Scenario: Read-only enforced by test
 
@@ -153,27 +153,48 @@ a detached process — the server itself never invokes a mutating `gh` or
 #### Scenario: Actions flow only through the CLI boundary
 
 - **WHEN** an action request is accepted by the server
-- **THEN** the only process it spawns is `allentv-foundry implement …`
-  or `allentv-foundry triage …`, and no mutating `gh`/`git` invocation
-  appears anywhere in the server's own code path
+- **THEN** the only process it spawns is the CLI entry point the verb
+  table names, and no mutating `gh`/`git` invocation appears anywhere
+  in the server's own code path
+
+#### Scenario: Unknown verbs are outside the allowlist
+
+- **WHEN** a POST targets any path under the action route that the verb
+  table does not name
+- **THEN** the response is `404` and no process is spawned
 
 ### Requirement: Localhost dashboard command with explicit targets
 
 `allentv-foundry dashboard [<repo>…]` SHALL bind `127.0.0.1` on a
-configurable port (default 7417) and print the URL. With no repo arguments
-it SHALL print usage and exit non-zero; a repo argument that is not a git
-checkout fails fast in the existing `allentv-foundry:` guard style.
+configurable port (default 7417) and print the URL; with no repo
+arguments it SHALL print usage and exit non-zero. On a successful start
+with repo arguments it SHALL record them (absolutized) in the target
+registry at `~/.config/foundry/targets` for the next bare invocation;
+the registry is configuration, never written inside a target.
 
 #### Scenario: Start the board
 
 - **WHEN** `dashboard /src/api /src/web` runs
-- **THEN** it prints `http://127.0.0.1:7417` and serves one board whose
-  cards aggregate tasks across both targets
+- **THEN** it prints `http://127.0.0.1:7417`, serves one board whose
+  cards aggregate tasks across both targets, and records both paths in
+  the target registry
+
+#### Scenario: Non-git repo argument fails fast
+
+- **WHEN** a repo argument is not a git checkout
+- **THEN** it fails in the existing `allentv-foundry:` guard style
+  without binding a port
 
 #### Scenario: No targets given
 
 - **WHEN** `dashboard` runs with no repo arguments
 - **THEN** it prints usage and exits non-zero without binding a port
+
+#### Scenario: Registry round-trip
+
+- **WHEN** `dashboard /src/api` has started successfully and later
+  bare `allentv-foundry` runs
+- **THEN** the UI starts serving a board that includes `/src/api`
 
 ### Requirement: Self-contained embedded frontend
 
@@ -241,12 +262,18 @@ five seconds, preserving the current cadence under the new stack.
 
 ### Requirement: Action endpoints spawn only the CLI entry points
 
-The dashboard SHALL expose exactly two mutating endpoints,
-`POST /api/board/actions/requeue` and `POST /api/board/actions/retriage`,
-each taking a JSON body naming a target of the form `owner/repo#N`. An
-accepted request SHALL spawn the matching `allentv-foundry` CLI entry
-point detached and respond `202` with the started command and log
-location.
+The dashboard SHALL expose actions at
+`POST /api/board/actions/<verb>` for every verb in the allowlist table.
+Each table row SHALL declare an execution mode, independent of whether
+the verb mutates: **detached** rows spawn the matching
+`allentv-foundry` CLI entry point detached and respond `202` with the
+started command and log location; **sync** rows run the entry point to
+completion and respond `200` with the command and captured output —
+used for read-only outputs (report, doctor, dry-run) and for the fast
+config mutations (`add-target`, `remove-target`) whose result the
+screen needs immediately. Every verb SHALL carry its own deterministic
+refusal ladder, evaluated read-only and synchronously before any
+spawn; the existing verbs keep their ladders unchanged.
 
 #### Scenario: Accepted requeue starts the pipeline
 
@@ -255,14 +282,40 @@ location.
 - **THEN** the server spawns `allentv-foundry implement <repo> <n>`
   detached and responds `202` carrying the command and log location
 
+#### Scenario: A new detached verb spawns only its own entry point
+
+- **WHEN** a valid `upgrade` action request arrives
+- **THEN** the server spawns `allentv-foundry upgrade` detached and
+  responds `202` carrying the command and log location
+
+#### Scenario: A sync verb answers with its output
+
+- **WHEN** a valid `report` action request names a configured target
+- **THEN** the server runs `allentv-foundry report <repo>` to
+  completion and responds `200` carrying the command and the captured
+  output
+
+#### Scenario: The version row answers with the version
+
+- **WHEN** a valid `version` action request arrives
+- **THEN** the server runs `allentv-foundry version` to completion and
+  responds `200` carrying `foundry <version>` as the output — the
+  System screen's header strip and post-upgrade poll read from it
+
+#### Scenario: A sync mutating verb still runs through the CLI
+
+- **WHEN** a valid `add-target` action request arrives for a usable
+  unconfigured checkout
+- **THEN** the server runs `allentv-foundry target add <path>` to
+  completion — the only spawn — and responds `200` carrying the
+  command and the captured output
+
 ### Requirement: Deterministic refusals spawn nothing
 
 Before spawning, the server SHALL re-check, using read-only calls only,
 the deterministic conditions the CLI would refuse on, and MUST spawn
-nothing on any refusal: `400`/`404` for an unknown verb or malformed
-body, `409` for an unconfigured or malformed target, `409` naming
-back-pressure when the review backlog is at or above the stop-if
-threshold.
+nothing on any refusal. The per-verb ladder SHALL be defined with the
+verb's specification; refusals remain synchronous and deterministic.
 
 #### Scenario: Back-pressure refuses synchronously
 
@@ -273,9 +326,14 @@ threshold.
 
 #### Scenario: Unknown verb spawns nothing
 
-- **WHEN** a POST targets an action verb other than `requeue` or
-  `retriage`
-- **THEN** the response is an error (`404`) and no process is spawned
+- **WHEN** a POST targets an action verb other than one named in the
+  allowlist table
+- **THEN** the response is `404` and no process is spawned
+
+#### Scenario: Malformed body spawns nothing
+
+- **WHEN** a POST body is not the verb's pinned JSON shape
+- **THEN** the response is `400` and no process is spawned
 
 #### Scenario: Unconfigured target spawns nothing
 
@@ -362,3 +420,113 @@ awaiting review work.
 - **WHEN** a requeue request is refused for back-pressure
 - **THEN** the refusal body carries the backlog size and the review link
   as the next step
+
+### Requirement: Directory listing for the path picker
+
+The dashboard SHALL expose a read-only directory-listing endpoint for
+the onboarding picker: given a path it answers with each entry's name,
+directory-ness, and git-checkout-ness, plus the `owner/repo` slug
+derived read-only from a checkout's origin remote. It mutates nothing
+and spawns nothing; a malformed path answers `400`, a missing or
+non-directory path `404`. It is a navigation read only — never a
+source of target choices or board data, which stay on the board
+payload's `targets` key.
+
+#### Scenario: Listing marks checkouts and derives slugs
+
+- **WHEN** the picker requests the listing of a directory containing
+  one git checkout with origin `git@github.com:acme/api.git` and one
+  plain folder
+- **THEN** the response names both entries, marks only the first a
+  checkout, and carries the slug `acme/api` for it
+
+#### Scenario: Entry names are data, never markup
+
+- **WHEN** a directory contains an entry named `<img onerror=…>`
+- **THEN** the name reaches the client as text and renders as that
+  literal name, executing nothing
+
+#### Scenario: Missing path is a deterministic refusal
+
+- **WHEN** the listing is requested for a path that does not exist or
+  is not a directory
+- **THEN** the response is `404` and nothing is spawned
+
+### Requirement: Runtime target onboarding actions
+
+The action-verb allowlist table SHALL gain two sync rows,
+`add-target` (body: a filesystem path — the only place the wire
+carries a path, over localhost, never into collectors or `gh`/`git`)
+and `remove-target` (body: a configured `owner/repo` slug). Each row
+SHALL evaluate its refusal ladder read-only before spawning, then run
+its `allentv-foundry target …` CLI entry point to completion and
+answer `200` with the command and captured output.
+
+#### Scenario: Unusable path refuses before any spawn
+
+- **WHEN** `add-target` names a path that is not a git checkout, has
+  no origin remote, or is already configured
+- **THEN** the response is `409` naming the problem, no process is
+  spawned, and the registry is unchanged
+
+#### Scenario: Malformed add body refuses before any spawn
+
+- **WHEN** the `add-target` body is not a JSON object carrying a
+  string path
+- **THEN** the response is `400` and no process is spawned
+
+#### Scenario: Removing the last target refuses
+
+- **WHEN** `remove-target` names the only configured target
+- **THEN** the response is `409` naming the reason, no process is
+  spawned, and the registry still holds the path
+
+### Requirement: Accepted target changes apply without restart
+
+An accepted `add-target` SHALL append the absolutized path to the
+target registry (configuration outside every target); an accepted
+`remove-target` SHALL delete that line. The running board SHALL serve
+the resulting target set on its next poll, and the next bare
+invocation SHALL inherit it.
+
+#### Scenario: Add onboards immediately
+
+- **WHEN** a valid `add-target` request names a usable checkout with
+  origin `git@github.com:acme/api.git`
+- **THEN** the server runs `allentv-foundry target add <path>` to
+  completion, answers `200` with the captured output carrying slug
+  `acme/api`, and the next board payload's `targets` includes
+  `acme/api` with the registry holding the new path
+
+#### Scenario: Remove drops the target from the live board
+
+- **WHEN** a valid `remove-target` request names a configured slug
+  other than the last one
+- **THEN** the server runs `allentv-foundry target remove <path>` to
+  completion, answers `200`, and the next board payload no longer
+  includes that slug nor its tasks
+
+### Requirement: A failed sync run answers with its diagnosis
+
+When a sync row's entry point runs to completion and exits non-zero
+with non-empty captured stdout, the response SHALL be `200` carrying
+that output — the diagnosis (failing checks, refusal text) is the
+product result the screen renders. `500` SHALL be reserved for the
+case where the entry point could not be run at all (spawn or exec
+failure with no captured output); no partial result SHALL be presented
+as a diagnosis.
+
+#### Scenario: A failing check is a 200 diagnosis, not a 500
+
+- **WHEN** a valid `doctor` action request runs and the CLI exits
+  non-zero with its diagnosis on stdout (a FAIL row plus fix line)
+- **THEN** the server responds `200` carrying that stdout as the
+  output, and the System screen renders the failing check instead of a
+  generic error
+
+#### Scenario: 500 only when the run never happened
+
+- **WHEN** a sync action's entry point cannot be executed at all (no
+  process started or no output captured)
+- **THEN** the server responds `500` naming the spawn failure, and the
+  screen shows the failure rather than a diagnosis
