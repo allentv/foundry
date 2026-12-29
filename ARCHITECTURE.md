@@ -440,6 +440,7 @@ target, always.
 | A user command | new file in `internal/cli` with `init() → register()` |
 | A workflow step | new file in `internal/dispatch` + the DAG step calling it |
 | Board behavior | `internal/board` (projection is pure; collectors are I/O) |
+| Dashboard UI (screens, drawer, flow graph, strip) | `webui/src` components; rebuild and commit `webui/dist` |
 | What "done" means per target | `gates.conf` (foundry-side, never the target's) |
 | Protected paths / tiers / stop conditions | `policy/CHARTER.md` |
 | How the model is judged | `dagu/rubrics/*.md` + `output_schema` enums |

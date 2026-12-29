@@ -42,10 +42,16 @@ dashboard bundle and fails a stale committed `webui/dist/`.
   archived at `openspec/changes/archive/2026-12-29-add-run-journal-followups/`,
   delta requirements appended to the run-journal/run-watchdog/run-advisor
   main specs (`openspec validate --specs` 14/14), pushed in `c323d4f`.
+- **`add-execution-graph`** — board `GET /api/board/events` (read-only
+  journal projection), drawer stage graph + event timeline, board flow
+  strip; 10/10 tasks, delta synced to new main spec `execution-graph`
+  (`openspec validate --specs` 15/15), archived at
+  `openspec/changes/archive/2026-12-29-add-execution-graph/`, pushed in
+  `994192f`.
 - **Active change:** `add-e2e-sandbox` (5/6 tasks) — blocked on a
   disposable GitHub repo supplied by a maintainer; artifacts-only until
   the user says "apply".
-- **Archives:** 15, all green (`openspec validate --archived`).
+- **Archives:** 16, all green (`openspec validate --archived`).
 
 ## Run-history architecture (ships with add-run-journal)
 

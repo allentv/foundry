@@ -32,7 +32,7 @@ allowlisted verb (`docs/ui/` holds the images):
 
 | Screen | What it shows |
 | --- | --- |
-| Board | six columns, task cards with `k/m` chips, the drawer |
+| Board | six columns, task cards with `k/m` chips, the flow overview strip, the drawer (stage graph + recorded event history) |
 | New task | the four `issue-task.md` sections; the target picker browses local checkouts (folder browser, slug preview) to add or remove targets without a restart |
 | Run | dry-run preview of a task's plan, then an explicit confirm |
 | Reviews | PRs awaiting `factory:review`, one confirm away from `review` |
