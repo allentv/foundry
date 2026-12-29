@@ -33,6 +33,13 @@ function okOutput(output: string) {
   }
 }
 
+beforeEach(() => {
+  // The report cache is module-level (persist.ts); a late keep() from
+  // the previous test's final state flush must not leak into the next
+  // render — each test starts from an empty cache.
+  forget()
+})
+
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
@@ -131,9 +138,11 @@ it('shows Running… with a Cancel button while sending and aborts the request o
     expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true),
   )
   await waitFor(() =>
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Run report' }).disabled).toBe(
-      false,
-    ),
+    // Label-agnostic on purpose: a cached report for this target shows
+    // 'Re-run'; the contract here is that the button is usable again.
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: /Run report|Re-run/ }).disabled,
+    ).toBe(false),
   )
   expect(screen.queryByText('Running…')).toBeNull()
   expect(region?.getAttribute('aria-busy')).toBe('false')

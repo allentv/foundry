@@ -100,8 +100,13 @@ it('reports an initial load failure when no data has arrived', async () => {
 
   render(<App />)
   // Clock and live region both carry the copy; the announcement is the
-  // contract — query it by role so the duplicate text is expected.
-  expect((await screen.findByRole('status')).textContent).toBe('Unable to load the board')
+  // contract. Wait for the TEXT inside the live region — the region
+  // element exists from first render, so finding it by role resolves
+  // before the announcement lands and races the rejected fetch.
+  const region = await screen.findByText('Unable to load the board', {
+    selector: '[role="status"]',
+  })
+  expect(region.getAttribute('role')).toBe('status')
 })
 
 it('lands on the board and switches screens through the nav', async () => {
