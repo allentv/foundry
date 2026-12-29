@@ -1,0 +1,72 @@
+/* Stage-graph surface: every color comes from tokens.css — no literals
+   (execution-graph spec: token styling, non-color cues in markup). */
+.figure {
+  margin: 0;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.node {
+  fill: var(--panel);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.edge {
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+/* Park is dashed, resume is solid — the edges differ in shape, not
+   only in color. */
+.parkEdge {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  fill: none;
+}
+
+.resumeEdge {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.arrowHead {
+  fill: var(--muted);
+}
+
+.label {
+  fill: var(--ink);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.token {
+  fill: var(--chip-bg);
+  stroke: var(--control-border);
+  stroke-width: 1;
+}
+
+.taskToken {
+  fill: var(--info-bg);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.tokenText {
+  fill: var(--chip-ink);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.reason {
+  fill: var(--muted);
+  font-family: var(--font);
+  font-size: 11px;
+}

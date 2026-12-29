@@ -364,3 +364,53 @@
   font: 12px/1.5 var(--font-mono);
   overflow-wrap: anywhere;
 }
+
+/* Flow graph + executed-event history (execution-graph). */
+.historySection {
+  margin: 0 0 16px;
+}
+
+.sectionTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+
+.history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.historyRow {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+
+.historyKind {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.historyMeta {
+  color: var(--muted);
+}
+
+.historyPending,
+.historyEmpty {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.historyError {
+  font-size: 12px;
+  color: var(--danger);
+  margin: 0;
+}

@@ -19,6 +19,31 @@ function sectionFor(column: string): HTMLElement {
   return section as HTMLElement
 }
 
+it('shows the flow overview strip with per-stage child counts, fetching nothing', () => {
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  renderBoard()
+
+  const strip = screen.getByRole('region', { name: 'Flow overview' })
+  // fixture children: one Ready (acme/web#22), one Parked (acme/api#7).
+  expect(within(strip).getByText('Ready · 1')).not.toBeNull()
+  expect(within(strip).getByText('Parked · 1')).not.toBeNull()
+  expect(within(strip).getByText('In progress · 0')).not.toBeNull()
+  expect(within(strip).getByText('Done · 0')).not.toBeNull()
+  // Derived from the payload alone — no request of its own.
+  expect(fetchMock).not.toHaveBeenCalled()
+
+  // The strip counts the visible work: filtering to the childless task
+  // drops the Ready token back to zero.
+  fireEvent.change(screen.getByLabelText('Search tasks'), {
+    target: { value: 'Wire the router' },
+  })
+  expect(within(strip).getByText('Ready · 0')).not.toBeNull()
+  expect(within(strip).getByText('Parked · 0')).not.toBeNull()
+  expect(fetchMock).not.toHaveBeenCalled()
+  vi.unstubAllGlobals()
+})
+
 function cardFor(task: Task): HTMLElement {
   const id = screen.getByText(task.id)
   const card = id.closest('button')
@@ -45,10 +70,18 @@ it('renders the six columns in contract order', () => {
   renderBoard()
   const sections = Array.from(screen.getByRole('main').querySelectorAll('[data-column]'))
   expect(sections.map((s) => s.getAttribute('data-column'))).toEqual(fixtureBoard.columns)
-  // The empty In review lane collapses to a strip (F5), so it carries no
+  // The flow overview strip titles itself with an h2 ahead of the lanes;
+  // the empty In review lane collapses to a strip (F5), so it carries no
   // heading; every other column keeps its h2.
   const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-  expect(headings).toEqual(['Parked (needs you)', 'Inbox', 'Ready', 'In progress', 'Done'])
+  expect(headings).toEqual([
+    'Flow overview',
+    'Parked (needs you)',
+    'Inbox',
+    'Ready',
+    'In progress',
+    'Done',
+  ])
 })
 
 it('renders every board-tier field: id, title, k/m chip, column placement', () => {

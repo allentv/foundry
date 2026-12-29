@@ -1,11 +1,14 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import '../styles/tokens.css'
 import { BoardView } from './Board'
 import { fixtureBoard } from '../fixtures/board'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 function columnSections(): HTMLElement[] {
   const board = screen.getByRole('main')
@@ -15,6 +18,20 @@ function columnSections(): HTMLElement[] {
 function renderFixture() {
   return render(<BoardView board={fixtureBoard} onSelect={() => {}} refresh={() => {}} />)
 }
+
+it('renders the flow overview counts with zero network requests', () => {
+  const fetchMock = vi.fn(() => {
+    throw new Error('the flow strip must derive from the payload alone')
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  renderFixture()
+
+  const strip = screen.getByRole('region', { name: 'Flow overview' })
+  expect(within(strip).getByText('Ready · 1')).not.toBeNull()
+  expect(within(strip).getByText('Parked · 1')).not.toBeNull()
+  expect(within(strip).getByText('In progress · 0')).not.toBeNull()
+  expect(fetchMock).not.toHaveBeenCalled()
+})
 
 it('lays the six columns out as one real flex row in contract order', () => {
   renderFixture()

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import styles from './Board.module.css'
+import { FlowStrip } from './FlowStrip'
 import { TaskCard } from './TaskCard'
 import type { Board, Task } from '../types'
 
@@ -174,6 +175,7 @@ export function BoardView({ board, onSelect, refresh }: BoardViewProps) {
           })}
         </div>
       </div>
+      {board !== null && <FlowStrip tasks={board.tasks.filter(matches)} />}
       <div className={styles.lanes}>
         {columns.map((name) => (
           <Fragment key={name}>

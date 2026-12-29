@@ -36,6 +36,9 @@ const SCREENS: { id: ScreenId; label: string }[] = [
 
 export default function App() {
   const [board, setBoard] = useState<Board | null>(null)
+  // Increments on every successful board fetch — the open drawer's
+  // event-history refetch keys off it (no independent timer).
+  const [pollRev, setPollRev] = useState(0)
   const [status, setStatus] = useState<Status>({ message: '', isError: false })
   // F15: freshness is a relative age off the last successful fetch, ticked
   // by a 1s render interval; failures keep their own copy and styling.
@@ -67,6 +70,7 @@ export default function App() {
         const data = (await response.json()) as Board
         const first = !haveData.current
         setBoard(data)
+        setPollRev((rev) => rev + 1)
         haveData.current = true
         setStatus({ message: '', isError: false })
         setLastOk(Date.now())
@@ -185,7 +189,7 @@ export default function App() {
       {screen === 'board' && (
         <>
           <BoardView board={board} onSelect={setSelected} refresh={refreshNow} />
-          <TaskDrawer task={selected} onClose={() => setSelected(null)} />
+          <TaskDrawer task={selected} pollRev={pollRev} onClose={() => setSelected(null)} />
         </>
       )}
       {screen === 'new-task' && <NewTaskScreen board={board} />}

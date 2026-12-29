@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { TaskDrawer } from './TaskDrawer'
 import { drawerTask, fixtureBoard } from '../fixtures/board'
 import type { Child, Task } from '../types'
@@ -8,6 +8,16 @@ import type { Child, Task } from '../types'
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+// Opening the drawer fetches its event history; default that GET to an
+// empty success so render-focused tests stay offline. Tests that care
+// stub their own fetch inside the test body and win over this one.
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ events: [] }) }),
+  )
 })
 
 function StatefulDrawer() {
@@ -248,7 +258,12 @@ it('labels the confirm Starting… while the request is out and marks the row st
     expect(within(row).getByText(/the board updates on its next refresh/)).not.toBeNull()
   })
   expect(within(row).queryByRole('button', { name: /^Requeue/ })).toBeNull()
-  expect(fetchMock).toHaveBeenCalledTimes(1)
+  // Exactly one POST — the drawer's history GET is not an action call.
+  expect(
+    fetchMock.mock.calls.filter((call) =>
+      String((call as unknown[])[0]).startsWith('/api/board/actions/'),
+    ),
+  ).toHaveLength(1)
   expect(screen.getByRole('alert').textContent).toContain(
     'Requeue started for acme/web#22 — watch it on the board',
   )
@@ -271,10 +286,17 @@ it('Enter confirms the pending action with exactly one POST (F28)', async () => 
   expect(document.activeElement).toBe(confirm)
   fireEvent.keyDown(confirm, { key: 'Enter' })
 
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/board/actions/')),
+    ).toHaveLength(1),
+  )
   await waitFor(() => expect(screen.getByRole('alert')).not.toBeNull())
-  // The key's default (a second, synthesized click) was suppressed.
-  expect(fetchMock).toHaveBeenCalledTimes(1)
+  // The key's default (a second, synthesized click) was suppressed —
+  // exactly one POST, the history GET excluded.
+  expect(
+    fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/board/actions/')),
+  ).toHaveLength(1)
 })
 
 it('Escape cancels the confirm step, keeps the dialog, restores focus (F28)', () => {
@@ -295,4 +317,80 @@ it('Escape cancels the confirm step, keeps the dialog, restores focus (F28)', ()
   // invoking button — not <body>.
   expect(screen.getByRole('dialog')).not.toBeNull()
   expect(document.activeElement).toBe(within(row).getByRole('button', { name: /^Requeue/ }))
+})
+
+it('fetches the event history on open and again on the next board payload', async () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ events: [] }),
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  const { rerender } = render(<TaskDrawer task={drawerTask} onClose={vi.fn()} pollRev={0} />)
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+  const first = String(fetchMock.mock.calls[0][0])
+  expect(first).toContain('/api/board/events?')
+  expect(first).toContain('repo=acme%2Fapi')
+  expect(first).toContain('issue=10')
+  expect(first).toContain('children=acme%2Fweb%2322')
+
+  // The next board payload (poll revision) refetches the same history;
+  // the drawer owns no timer of its own (design D6).
+  rerender(<TaskDrawer task={drawerTask} onClose={vi.fn()} pollRev={1} />)
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+  expect(String(fetchMock.mock.calls[1][0])).toBe(first)
+})
+
+it('distinguishes a failed history fetch from an empty timeline', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }),
+  )
+  render(<TaskDrawer task={drawerTask} onClose={vi.fn()} />)
+
+  expect(await screen.findByText("Couldn't load the event history.")).not.toBeNull()
+  expect(screen.queryByText('No recorded history for this task.')).toBeNull()
+})
+
+it('renders an empty history as no recorded history, not a clean timeline', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ events: [] }) }),
+  )
+  render(<TaskDrawer task={drawerTask} onClose={vi.fn()} />)
+
+  expect(await screen.findByText('No recorded history for this task.')).not.toBeNull()
+  expect(screen.queryByText("Couldn't load the event history.")).toBeNull()
+})
+
+it('keeps the loaded timeline and marks a failed refresh', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ events: [{ ts: new Date().toISOString(), kind: 'label' }] }),
+    })
+    .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
+  vi.stubGlobal('fetch', fetchMock)
+
+  const { rerender } = render(<TaskDrawer task={drawerTask} onClose={vi.fn()} pollRev={0} />)
+  await screen.findByText('Label change')
+
+  rerender(<TaskDrawer task={drawerTask} onClose={vi.fn()} pollRev={1} />)
+  await screen.findByText(/Couldn't refresh the event history/)
+  expect(screen.getByText('Label change')).not.toBeNull()
+})
+
+it('exposes the graph as ordered text with counts and tokens', async () => {
+  render(<TaskDrawer task={drawerTask} onClose={vi.fn()} />)
+
+  const list = await screen.findByRole('list', { name: 'Flow graph as text' })
+  const lines = Array.from(list.querySelectorAll('li'), (li) => li.textContent ?? '')
+  expect(lines[0]).toContain('Inbox')
+  expect(lines[0]).toContain('task acme/api issue 10')
+  expect(lines.join('\n')).toContain('Ready — 1 token: acme/web issue 22')
+  expect(lines.join('\n')).toContain('Parked — 1 token: acme/api issue 7')
+  expect(lines.join('\n')).toContain('Park reason: needs a human decision')
 })

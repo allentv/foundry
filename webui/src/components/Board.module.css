@@ -67,6 +67,67 @@
   flex: none;
 }
 
+/* Flow overview strip — per-stage child counts over the visible work
+   (execution-graph). Segment text is one run: "Ready · 1". */
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+}
+
+.flowTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0;
+}
+
+.flowList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.flowStage {
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-alt);
+  color: var(--chip-ink);
+}
+
+/* Stage pills borrow each lane's heading color — same vocabulary,
+   same hue, 12px on panel (F17 contrast holds). */
+.flowStage[data-stage='Parked'] {
+  color: var(--lane-parked);
+}
+.flowStage[data-stage='Inbox'] {
+  color: var(--lane-inbox);
+}
+.flowStage[data-stage='Ready'] {
+  color: var(--lane-ready);
+}
+.flowStage[data-stage='In progress'] {
+  color: var(--lane-progress);
+}
+.flowStage[data-stage='In review'] {
+  color: var(--lane-review);
+}
+.flowStage[data-stage='Done'] {
+  color: var(--lane-done);
+  background: var(--chip-done-bg);
+  border-color: var(--chip-done-border);
+}
+.flowStage[data-stage='Unclassified'] {
+  color: var(--muted);
+}
+
 .lanes {
   display: flex;
   gap: 12px;

@@ -88,11 +88,15 @@ it('board cards stay action-free: no request-sending control, clicking a card po
   await expect.element(page.getByRole('dialog')).toBeInTheDocument()
 
   // The card only opened the drawer: every request so far is the board
-  // poll — no action endpoint was ever touched.
+  // poll or the drawer's history GET — no action endpoint was touched.
   expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(1)
   for (const [url] of fetchMock.mock.calls) {
-    expect(url).toBe('/api/board')
+    const allowed = url === '/api/board' || String(url).startsWith('/api/board/events?')
+    expect(allowed).toBe(true)
   }
+  expect(
+    fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/board/actions/')),
+  ).toHaveLength(0)
 })
 
 it('cancelling the inline confirmation sends no request', async () => {
@@ -109,7 +113,11 @@ it('cancelling the inline confirmation sends no request', async () => {
     expect(within(row).getByRole('button', { name: /^Requeue/ })).not.toBeNull()
   })
 
-  expect(fetchMock).not.toHaveBeenCalled()
+  // Cancelling sent no request beyond the drawer's own history GET —
+  // certainly no action POST.
+  expect(
+    fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/board/actions/')),
+  ).toHaveLength(0)
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
@@ -132,8 +140,17 @@ it('confirm fires exactly one requeue POST with the pinned body and toasts the s
   await openConfirm(row, 'Requeue')
   await userEvent.click(within(row).getByRole('button', { name: 'Confirm' }))
 
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-  const [url, init] = fetchMock.mock.calls[0]
+  // Exactly one POST — the drawer's history GET never counts.
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/board/actions/')),
+    ).toHaveLength(1),
+  )
+  const actionCall = fetchMock.mock.calls.find(([url]) =>
+    String(url).startsWith('/api/board/actions/'),
+  )
+  expect(actionCall).toBeDefined()
+  const [url, init] = actionCall as [string, RequestInit & { body: string }]
   expect(url).toBe('/api/board/actions/requeue')
   expect(init.method).toBe('POST')
   expect(init.headers).toEqual({ 'Content-Type': 'application/json' })
@@ -149,7 +166,9 @@ it('confirm fires exactly one requeue POST with the pinned body and toasts the s
   const okAlert = screen.getByRole('alert')
   expect(okAlert.querySelector('span')?.textContent).not.toContain('allentv-foundry')
   expect(okAlert.querySelector('details')?.textContent).toContain('allentv-foundry implement')
-  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(
+    fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/board/actions/')),
+  ).toHaveLength(1)
 })
 
 it('confirm fires exactly one retriage POST with the pinned body', async () => {
@@ -171,8 +190,14 @@ it('confirm fires exactly one retriage POST with the pinned body', async () => {
   await openConfirm(row, 'Re-triage')
   await userEvent.click(within(row).getByRole('button', { name: 'Confirm' }))
 
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-  const [url, init] = fetchMock.mock.calls[0]
+  await waitFor(() =>
+    expect(
+      fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/board/actions/')),
+    ).toHaveLength(1),
+  )
+  const triageCall = fetchMock.mock.calls.find(([u]) => String(u).startsWith('/api/board/actions/'))
+  expect(triageCall).toBeDefined()
+  const [url, init] = triageCall as [string, RequestInit & { body: string }]
   expect(url).toBe('/api/board/actions/retriage')
   expect(init.method).toBe('POST')
   expect(JSON.parse(init.body)).toEqual({ target: 'acme/api#31' })
@@ -185,7 +210,9 @@ it('confirm fires exactly one retriage POST with the pinned body', async () => {
   const triageAlert = screen.getByRole('alert')
   expect(triageAlert.querySelector('span')?.textContent).not.toContain('allentv-foundry')
   expect(triageAlert.querySelector('details')?.textContent).toContain('allentv-foundry triage')
-  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(
+    fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/board/actions/')),
+  ).toHaveLength(1)
 })
 
 it('a back-pressure refusal toasts the reason and the review link, then restores the row', async () => {
@@ -220,7 +247,9 @@ it('a back-pressure refusal toasts the reason and the review link, then restores
 
   // Exactly one POST; the refusal changed nothing and the row is ready
   // to try again.
-  expect(fetchMock).toHaveBeenCalledTimes(1)
+  expect(
+    fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/board/actions/')),
+  ).toHaveLength(1)
   expect(within(row).getByRole('button', { name: /^Requeue/ })).not.toBeNull()
   expect(within(row).queryByRole('button', { name: 'Confirm' })).toBeNull()
 })

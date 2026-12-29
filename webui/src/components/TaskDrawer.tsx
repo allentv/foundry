@@ -5,12 +5,18 @@ import styles from './TaskDrawer.module.css'
 import { postAction } from '../action'
 import type { ToastState } from '../action'
 import { useConfirmFocus, useEscConfirm } from '../confirm'
+import { EVENT_LABEL, fetchEvents } from '../events'
+import type { BoardEvent } from '../events'
 import { formatAge } from '../time'
+import { StageGraph } from './StageGraph'
 import type { Child, Task } from '../types'
 
 interface TaskDrawerProps {
   task: Task | null
   onClose: () => void
+  // Bumped by the shell on every successful board payload: the event
+  // history refetch rides that poll — there is no timer of its own.
+  pollRev?: number
 }
 
 type Verb = 'requeue' | 'retriage'
@@ -63,10 +69,14 @@ function issueUrl(child: Child): string {
 // JSX expressions only. Action rows add an inline confirm step — only
 // Confirm sends the POST, refusals render as a toast, and outcomes arrive
 // through the board's existing poll.
-export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
+export function TaskDrawer({ task, onClose, pollRev = 0 }: TaskDrawerProps) {
   const [pending, setPending] = useState<Pending | null>(null)
   const [toast, setToast] = useState<ToastState | null>(null)
   const [sending, setSending] = useState(false)
+  // The executed-event history: null until the first response lands,
+  // so absent data renders as loading, never as an empty timeline.
+  const [events, setEvents] = useState<BoardEvent[] | null>(null)
+  const [historyError, setHistoryError] = useState(false)
   // Targets started but not yet reflected by the poll (F27): App exposes
   // no manual board refresh, so the drawer marks its own row started and
   // lets the parent's 5 s poll update the badge.
@@ -75,6 +85,9 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
   // request starts: a response from an abandoned visit never paints the
   // current one.
   const visit = useRef(0)
+  // The history fetch's own guard, independent of visit: a poll tick
+  // must not invalidate an in-flight action response (or vice versa).
+  const eventsVisit = useRef(0)
   // The confirm swap unmounts the invoking action button; remember which
   // one to refocus when the confirm is cancelled (F28).
   const invoke = useRef<{ target: string; verb: Verb } | null>(null)
@@ -91,7 +104,35 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
     setToast(null)
     setSending(false)
     setStarted(new Set())
+    setEvents(null)
+    setHistoryError(false)
   }, [taskId])
+
+  // Fetch the history when the drawer opens and again on each board
+  // payload while it stays open (design D6: the shell's poll is the
+  // only clock). Failure keeps any loaded timeline and marks the
+  // refresh; it never fabricates entries.
+  useEffect(() => {
+    if (task === null) {
+      return
+    }
+    const mine = ++eventsVisit.current
+    fetchEvents(task).then(
+      (list) => {
+        if (eventsVisit.current !== mine) {
+          return
+        }
+        setEvents(list)
+        setHistoryError(false)
+      },
+      () => {
+        if (eventsVisit.current !== mine) {
+          return
+        }
+        setHistoryError(true)
+      },
+    )
+  }, [task, pollRev])
 
   // After the confirm step closes (cancel, Escape, or a completed
   // request), restore focus to the invoking action button if it is back
@@ -220,6 +261,51 @@ export function TaskDrawer({ task, onClose }: TaskDrawerProps) {
                 </div>
               )}
               <div className={styles.body}>
+                <section className={styles.historySection}>
+                  <h3 className={styles.sectionTitle}>Flow</h3>
+                  <StageGraph task={task} />
+                </section>
+                <section className={styles.historySection}>
+                  <h3 className={styles.sectionTitle}>Event history</h3>
+                  {events === null ? (
+                    historyError ? (
+                      <p className={styles.historyError} role="status">
+                        Couldn&apos;t load the event history.
+                      </p>
+                    ) : (
+                      <p className={styles.historyPending} role="status">
+                        Loading event history…
+                      </p>
+                    )
+                  ) : (
+                    <>
+                      {events.length === 0 ? (
+                        <p className={styles.historyEmpty}>No recorded history for this task.</p>
+                      ) : (
+                        <ol className={styles.history}>
+                          {events.map((event, index) => (
+                            <li
+                              key={`${event.ts}-${event.kind}-${index}`}
+                              className={styles.historyRow}
+                            >
+                              <span className={styles.historyKind}>
+                                {EVENT_LABEL[event.kind] ?? 'Event'}
+                              </span>
+                              <time className={styles.historyMeta} dateTime={event.ts}>
+                                {formatAge(event.ts) ?? event.ts}
+                              </time>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                      {historyError && (
+                        <p className={styles.historyError} role="status">
+                          Couldn&apos;t refresh the event history — showing the last loaded history.
+                        </p>
+                      )}
+                    </>
+                  )}
+                </section>
                 {task.children.length === 0 ? (
                   <p className={styles.empty}>No bound children.</p>
                 ) : (
