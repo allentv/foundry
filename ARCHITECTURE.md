@@ -258,7 +258,10 @@ Both gaps close with write-ahead local state, all inside
   First-ever observation of an issue is a **baseline**: recorded, never
   spawned. One shared rate budget backs off on 403; a failing target
   prints its phase and exits 1 while siblings continue; no registry or no
-  credential refuses with exit 2 *before anything is recorded*.
+  credential refuses with exit 2 *before anything is recorded*. Its
+  watchdog thresholds are tunable per invocation: `-ttl` (progress TTL,
+  default 2h) and `-round-cap` (NACK round cap, default 3), refusing
+  non-positive values with exit 2.
 - **Watchdog** (`internal/watchdog`) — after the pool, one sequential
   read-only pass: a progress TTL over journal writes, worktree commits and
   lease touches, plus NACK-loop detection over consecutive identical
@@ -269,7 +272,18 @@ Both gaps close with write-ahead local state, all inside
 - **`foundry dispatch evaluate`** (`internal/advisor`) — scores a
   completed run against `dagu/rubrics/evaluate.md` from local evidence
   plus read-only label reads, writes one artifact under
-  `evaluations/<issue>/`, and **never gates** anything.
+  `evaluations/<issue>/`, and **never gates** anything. With
+  `-comment` it also surfaces the score as exactly one issue comment
+  per run (run-marker idempotent, `@`-neutralized, no labels, footer
+  states it never gates); a failed post is loud and exits non-zero with
+  the artifact intact.
+- **`foundry dispatch prune`** — the retention pass: registry-driven
+  removal of aged sibling state (`-keep`, default 30 days) — consumed
+  and quarantined inbox files, detached logs, aged evaluations — plus
+  journal compaction that drops only checkpoint-covered entries. Never
+  touches live inbox messages, leases, worktrees, checkpoints, or
+  post-watermark entries; empty registry refuses with exit 2 before any
+  deletion.
 
 Specs: `run-journal`, `agent-inbox`, `event-reconciler`, `run-watchdog`,
 `run-advisor`.
@@ -401,7 +415,7 @@ target, always.
 | Protected paths / tiers / stop conditions | `policy/CHARTER.md` |
 | How the model is judged | `dagu/rubrics/*.md` + `output_schema` enums |
 | Workflow ordering, timeouts, back-pressure | `dagu/*.yaml` |
-| Reconciliation, escalation, session recovery | `internal/dispatch` (`watch`, `recover`, `escalate`) + `internal/watchdog` |
+| Reconciliation, escalation, session recovery, retention | `internal/dispatch` (`watch`, `recover`, `escalate`, `prune`) + `internal/watchdog` |
 | Run history, checkpoints, write-ahead inbox | `internal/journal` + the run-journal specs |
 | Run scoring (out of the control loop) | `internal/advisor` + `dagu/rubrics/evaluate.md` |
 | Behavior contract | `openspec/` change first, spec + code in the same commit |

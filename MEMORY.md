@@ -37,10 +37,15 @@ dashboard bundle and fails a stale committed `webui/dist/`.
   archived at `openspec/changes/archive/2026-12-29-add-run-journal/`,
   delta specs synced into main (`openspec validate --specs` 14/14).
   Pushed through `5652242`.
+- **`add-run-journal-followups`** — `dispatch prune` retention, watch
+  `-ttl`/`-round-cap` tuning, `evaluate -comment`; all 8/8 tasks,
+  archived at `openspec/changes/archive/2026-12-29-add-run-journal-followups/`,
+  delta requirements appended to the run-journal/run-watchdog/run-advisor
+  main specs (`openspec validate --specs` 14/14), pushed in `c323d4f`.
 - **Active change:** `add-e2e-sandbox` (5/6 tasks) — blocked on a
   disposable GitHub repo supplied by a maintainer; artifacts-only until
   the user says "apply".
-- **Archives:** 14, all green (`openspec validate --archived`).
+- **Archives:** 15, all green (`openspec validate --archived`).
 
 ## Run-history architecture (ships with add-run-journal)
 
@@ -49,9 +54,9 @@ dashboard bundle and fails a stale committed `webui/dist/`.
   message files), `evaluations/`, `logs/`. Never write into a target
   checkout (`internal/journal`).
 - Dispatch verbs: `claim`, `gate`, `triage-decide`, `open-pr`,
-  `review-decide`, `report`, `evaluate`, `watch`, `recover` — the set
-  is pinned by `TestCommandInventory` (adding one means editing its
-  `want` map).
+  `review-decide`, `report`, `evaluate`, `watch`, `recover`, `prune` —
+  the set is pinned by `TestCommandInventory` (adding one means editing
+  its `want` map).
 - `watch`: registry-driven (`~/.config/foundry/targets`), one pass per
   tick, one shared gh rate budget, credential preflight refuses with
   exit 2 before recording, per-target failures isolate with exit 1,
@@ -60,7 +65,11 @@ dashboard bundle and fails a stale committed `webui/dist/`.
 - `recover`: replacement-session entry point (lease resume → inbox
   drain → checkpoint + tail → reconcile).
 - `evaluate`: shadow scorer against `dagu/rubrics/evaluate.md` — reads
-  only, writes one artifact, **never gates**.
+  only, writes one artifact, **never gates**; `-comment` surfaces the
+  score as one idempotent, `@`-neutralized, non-gating issue comment.
+- `prune`: retention pass over sibling state (`-keep`, default 30d);
+  compaction drops only checkpoint-covered journal entries, empty
+  registry refuses (exit 2) before deleting anything.
 
 ## Session-start checklist
 
