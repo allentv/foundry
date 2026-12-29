@@ -1,0 +1,16 @@
+# Reconcile every registered target: fetch the live GitHub level, diff
+# it against the journal, write-ahead inbox messages, spawn follow-ups.
+# One pass per scheduled tick (registry-driven, no per-repo params);
+# each pass is rate-bounded through one shared GitHub budget.
+
+params:
+  - name: foundry
+    type: string
+    required: true
+    description: Absolute path to this foundry repo
+
+schedule: "CRON_TZ=UTC */10 * * * *"
+
+steps:
+  - id: watch
+    run: '${params.foundry}/bin/foundry dispatch watch'

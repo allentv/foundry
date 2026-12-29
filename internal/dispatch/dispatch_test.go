@@ -3,6 +3,7 @@ package dispatch
 import (
 	"io"
 	"os"
+	"sync"
 	"testing"
 
 	"github.com/allentv/foundry/internal/execx"
@@ -21,11 +22,20 @@ type call struct {
 // nil: the defaults record the call and return 0 / "" with no error.
 func swapSeam(t *testing.T, onExec func(c call) int, onCapture func(c call) (string, error)) *[]call {
 	t.Helper()
+	var mu sync.Mutex
 	calls := &[]call{}
+	// Appends are mutex-guarded: pool workers record concurrently (task
+	// 3.2); reads of the slice happen after the run, ordered by the
+	// pool's WaitGroup.
+	record := func(c call) {
+		mu.Lock()
+		*calls = append(*calls, c)
+		mu.Unlock()
+	}
 	oldExec, oldCapture := execx.ExecInherit, execx.Capture
 	execx.ExecInherit = func(dir, name string, args ...string) int {
 		c := call{"exec", dir, name, args}
-		*calls = append(*calls, c)
+		record(c)
 		if onExec != nil {
 			return onExec(c)
 		}
@@ -33,7 +43,7 @@ func swapSeam(t *testing.T, onExec func(c call) int, onCapture func(c call) (str
 	}
 	execx.Capture = func(dir, name string, args ...string) (string, error) {
 		c := call{"capture", dir, name, args}
-		*calls = append(*calls, c)
+		record(c)
 		if onCapture != nil {
 			return onCapture(c)
 		}
@@ -154,6 +164,9 @@ func TestCommandInventory(t *testing.T) {
 		"open-pr":       true,
 		"review-decide": true,
 		"report":        true,
+		"evaluate":      true,
+		"watch":         true,
+		"recover":       true,
 	}
 	if len(Commands) != len(want) {
 		t.Fatalf("Commands has %d entries, want %d: %v", len(Commands), len(want), Commands)
