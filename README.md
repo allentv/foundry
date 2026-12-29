@@ -417,6 +417,120 @@ and deleted by the human.
 - **Model per role** → `model:` on any step; use a different model on
   `verify` so review isn't same-model self-review.
 
+## Watch loop (event reconciliation)
+
+`foundry dispatch watch` reconciles live GitHub state against the
+sibling-dir journal for **every target in the registry**
+(`~/.config/foundry/targets`) — no repo parameter, one pass per tick.
+
+What one pass does, per target:
+
+1. Fetches the live level with read-only `gh` queries (`list`/`view`/
+   `api user` only — the command itself performs **no GitHub writes**).
+2. Diffs it against the journal (level-based: a pass that missed events
+   converges) and **writes ahead** each new event as an inbox message
+   keyed by its source event ID, then dispatches the follow-up CLI
+   entry point: PR comment → `review`, issue comment or issue
+   verdict-label transition → `triage`, `CHANGES_REQUESTED` review →
+   `implement`. Approvals are queued for the agent but spawn nothing.
+
+**Coverage.** Factory claim PRs (branch `foundry/issue-N`) and
+factory-labeled issues; other PRs/issues are counted and ignored. The
+factory's own comments and bot authors are filtered, so its own voice
+never re-triggers a follow-up. The first observation of a
+never-journaled issue records a **baseline without spawning** — a fresh
+install can't misread pre-existing state as a transition.
+
+**Cadence.** `dagu/watch.yaml` runs one pass every 10 minutes (one
+pass = one rate-bounded tick; the command exits when the pass is done —
+no tight loops), or by hand.
+
+**Rate budget.** Every gh query draws from one shared token bucket for
+the whole run (`-rate` / `-burst`, default 1 query/s, burst 5); a
+403/rate-limit answer backs off the *shared* limiter, so parallel
+workers never exceed one budget.
+
+**Per-target isolation.** Targets run on a bounded worker pool
+(`-workers`, default 4), shard-by-repo with strictly sequential passes
+inside each shard (one writer per journal/inbox file per tick). A
+failing target prints `FOUNDRY: watch: target=<t> failed at <phase>:
+…` and makes the run exit 1 while the other targets still reconcile; a
+panicking shard is recovered into the same diagnosable line.
+
+**Watchdog.** After the pool, one sequential local pass evaluates every
+target's claims — progress TTL (2h default; journal write, worktree
+commit, or lease touch count as progress) and the NACK-loop round cap
+(3 identical verdicts with no push between) — and applies escalations
+through the handoff's fixed park path: `factory:needs-human` label,
+one evidence comment, one journal entry, idempotent per episode across
+repeated passes. A target-level evaluation failure prints a
+`FOUNDRY:` line and fails the tick.
+
+**Refusals.** No registered targets, or no usable GitHub credential
+(`gh api user` fails): exit 2 with `FOUNDRY: watch refused: …` naming
+the missing prerequisite, **recorded nothing** — the credential
+preflight runs before any state is written.
+
+```sh
+# one pass over every registered target (read-only queries + local state)
+./bin/foundry dispatch watch
+
+# bound this tick's pool and shared GitHub budget
+./bin/foundry dispatch watch -workers 2 -rate 0.5 -burst 10
+
+# schedule it in dagu; always dry-run the workflow first
+dagu dry dagu/watch.yaml -- foundry=$PWD
+
+# no registry: exit 2, names the registry, records nothing
+XDG_CONFIG_HOME=$(mktemp -d) ./bin/foundry dispatch watch
+```
+
+## Run advisor (shadow evaluation)
+
+`foundry dispatch evaluate` scores a completed run **after the fact**
+against `dagu/rubrics/evaluate.md` — a deterministic, rule-based rubric
+(criteria, weights, and score bands; **no model-provider calls anywhere in
+the scoring**), so evaluation is fully offline and the same journal always
+produces the same score.
+
+What it scores, all from evidence already on disk: the issue's journal and
+checkpoint, recorded `gate` results, verdict labels, and read-only `gh`
+label views. The artifact states the rubric path, the overall score,
+verdict rounds, rework observed, gate failures (with exit codes),
+wall-clock span of the recorded entries, and the cost footprint when the
+journal recorded cost fields (`not recorded` otherwise — never
+fabricated) — with every finding keyed to journal seq numbers, verdict
+labels, or gate exit codes.
+
+**It never gates.** The advisor is strictly out of the control loop: it
+writes no labels, no comments, no inbox or journal entries, and nothing in
+triage/implement/review/gate/handoff consults its output — a low score
+changes nothing about the run. Output is **local-only**: one markdown
+artifact per run under the sibling state dir
+(`<repo>-foundry/evaluations/<issue>/<run>.md`) — never inside the target
+checkout, never posted to GitHub.
+
+```sh
+export FOUNDRY_ROOT=/path/to/foundry   # the checkout holding dagu/rubrics/evaluate.md
+T=/path/to/codebase                    # target repo; state lives in $T-foundry
+
+# score a completed run (journal + checkpoint read locally; gh labels read-only)
+TARGET_REPO=$T ISSUE=42 "$FOUNDRY_ROOT/bin/foundry" dispatch evaluate
+# -> FOUNDRY_EVALUATE: issue=42 run=20261229T045817Z-s0007 score=73 rounds=2 gate_failures=1 artifact=…
+
+# missing prerequisites refuse loudly and write nothing (exit 1):
+"$FOUNDRY_ROOT/bin/foundry" dispatch evaluate
+# -> FOUNDRY: environment variable not set: TARGET_REPO
+```
+
+Run IDs are `<UTC timestamp>-s<last journal seq>` (e.g.
+`20261229T045817Z-s0007`); a same-second collision gets a `-2`, `-3`, …
+suffix, so evaluating the same issue twice always produces two distinct
+artifacts in `<repo>-foundry/evaluations/<issue>/` — nothing is ever
+overwritten. With `gh` unavailable the evaluation still completes from
+journal evidence alone and says the labels were unavailable (offline
+floor).
+
 ## Safety model
 
 - The target checkout receives **no setup writes**: no config, no templates,
