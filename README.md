@@ -83,7 +83,7 @@ Developers: clone the repo, `go build -o bin/foundry ./cmd/foundry`, then run
 `./bin/foundry doctor` — same CLI, no install needed. `allentv-foundry
 upgrade` refreshes an installed checkout (source installs rebuild).
 
-Tooling is pinned in `.mise.toml`: `mise install` provisions go 1.26,
+Tooling is pinned in `.mise.toml`: `mise install` provisions go 1.27,
 golangci-lint 2.16.0, dagu 2.31.1, node 22, pnpm 12, and ripgrep 16.0.0 at
 exactly those versions. Each task is a thin exec of a raw command documented
 in `AGENTS.md`, so nothing here requires mise.

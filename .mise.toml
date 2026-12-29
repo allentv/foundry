@@ -3,7 +3,7 @@
 # ("Verify before you claim done"); the prose block stays the source of truth.
 
 [tools]
-go = "1.26"              # toolchain; go.mod stays untouched (binaries, not module deps)
+go = "1.27"              # toolchain; go.mod stays untouched (binaries, not module deps)
 golangci-lint = "2.16.0" # must equal the `version:` pin in .github/workflows (see check-pins)
 dagu = "2.31.1"          # must equal DAGU_VERSION in install.sh (see check-pins)
 node = "22"

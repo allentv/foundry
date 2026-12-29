@@ -8,7 +8,7 @@
 #   GOLANGCI_LINT_VERSION, DAGU_VERSION
 # GH_VERSION is pinned too (no .mise pair — gh is not a mise tool here).
 
-ARG GO_VERSION=1.26
+ARG GO_VERSION=1.27
 ARG NODE_VERSION=22
 
 # --- gobase: the Go toolchain the suite copies into the runtime (go build,
