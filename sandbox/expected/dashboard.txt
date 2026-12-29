@@ -7,8 +7,8 @@ body: <!doctype html>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Factory board</title>
-    <script type="module" crossorigin src="./assets/index-CWjROFil.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CPhxeEHs.css">
+    <script type="module" crossorigin src="./assets/index-qwQ1i_FH.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Byk2WL_9.css">
   </head>
   <body>
     <div id="root"></div>
@@ -16,7 +16,7 @@ body: <!doctype html>
 </html>
 
 GET /api/board -> 500
-body: board: sandbox-e2e/scratch issue list: gh issue list --state all --limit 200 --json number,title,body,labels,state,closedAt: exit 4: To get started with GitHub CLI, please run:  gh auth login
+body: board: sandbox-e2e/scratch issue list: gh issue list --state all --limit 200 --json number,title,body,labels,state,closedAt,createdAt: exit 4: To get started with GitHub CLI, please run:  gh auth login
 Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.
 
 POST /api/board/actions/frobnicate {"target":"sandbox-e2e/scratch#1"} -> 404
