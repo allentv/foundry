@@ -76,12 +76,42 @@ preflight runs before any state is written.
 # bound this tick's pool and shared GitHub budget
 ./bin/foundry dispatch watch -workers 2 -rate 0.5 -burst 10
 
+# tune the watchdog for this pass (defaults: -ttl 2h -round-cap 3)
+./bin/foundry dispatch watch -ttl 30m -round-cap 5
+
 # schedule it in dagu; always dry-run the workflow first
 dagu dry dagu/watch.yaml -- foundry=$PWD
 
 # no registry: exit 2, names the registry, records nothing
 XDG_CONFIG_HOME=$(mktemp -d) ./bin/foundry dispatch watch
 ```
+
+The tick **cadence** is dagu's `schedule:` line in `dagu/watch.yaml`
+(currently every 10 minutes); the **thresholds** are the two flags
+above — non-positive values refuse with exit 2, and the flag defaults
+are the watchdog's own constants, so an untuned invocation behaves
+exactly as before the flags existed.
+
+## Retention (`dispatch prune`)
+
+Sibling state grows with every run; `prune` bounds it. It is
+registry-driven and needs **no GitHub credential** (it never calls
+`gh`), and it refuses before deleting anything when no targets are
+registered:
+
+```sh
+./bin/foundry dispatch prune              # 30-day window, every target
+./bin/foundry dispatch prune -keep 168h   # 7-day window
+```
+
+Kept whatever their age: unconsumed inbox messages, leases
+(`jobs/`), worktrees, checkpoints, journal entries at or above the last
+checkpoint watermark, and the newest evaluation artifact per issue.
+Removed once older than the window: consumed/quarantined inbox files,
+journal quarantine records, detached-spawn `logs/`, older evaluation
+runs, and journal entries already covered by a checkpoint (compaction
+is atomic and replay-verified). A failing target prints a
+`FOUNDRY:` line and exits 1 while the other targets still prune.
 
 ## Run advisor (shadow evaluation)
 
@@ -128,4 +158,17 @@ artifacts in `<repo>-foundry/evaluations/<issue>/` — nothing is ever
 overwritten. With `gh` unavailable the evaluation still completes from
 journal evidence alone and says the labels were unavailable (offline
 floor).
+
+## Surfacing an evaluation (`evaluate -comment`)
+
+```sh
+./bin/foundry dispatch evaluate -comment
+```
+
+Posts the score summary to the evaluated issue as **exactly one
+comment per evaluation run** (marker-file idempotency, `@` neutralized,
+no labels, an explicit non-gating footer). The local artifact is
+written first: a failed comment — including a missing gh credential,
+named in the error — is a loud `FOUNDRY:` line and exit 1 with the
+artifact kept. Without `-comment`, evaluation stays fully local.
 
