@@ -22,7 +22,9 @@ type CollectFunc func(targets []Target) ([]TargetState, error)
 // the action verbs of the allowlist table at /api/board/actions/ (the
 // enumerated spawn-through-CLI carve-out of the read-only guarantee),
 // the read-only directory listing at /api/board/fs (the onboarding
-// picker's navigation), and the embedded UI (dist bundle) at / plus its
+// picker's navigation), the read-only per-task event history at
+// /api/board/events (journal reads projected to factory vocabulary),
+// and the embedded UI (dist bundle) at / plus its
 // asset paths, 404 elsewhere. It holds no engine state, runs no mutating gh/git command
 // itself — an accepted action spawns the foundry CLI detached through
 // the spawn seam — and reaches GitHub/git read-only through the
@@ -55,6 +57,7 @@ func (s *server) handler() http.Handler {
 	mux.HandleFunc("/api/board", s.handleBoard)
 	mux.HandleFunc(actionRoute, s.handleAction)
 	mux.HandleFunc(fsRoute, s.handleFS)
+	mux.HandleFunc(eventsRoute, s.handleEvents)
 	mux.HandleFunc("/", s.handleIndex)
 	return mux
 }
