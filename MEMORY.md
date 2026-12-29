@@ -7,8 +7,9 @@ overlap with anything below**:
 | Layer | File | What it holds |
 |---|---|---|
 | Guidance/rules (auto-loaded) | `AGENTS.md` | hard rules, layout, process, verification gate |
+| Architecture | `ARCHITECTURE.md` | component map, execution layers, lifecycle, run history, enforcement |
 | Behavior contracts | `openspec/specs/`, `openspec/changes/` | what commands must do — source of truth, not the README |
-| Human docs | `README.md` | product usage, watch loop, advisor |
+| Human docs | `README.md` + `docs/` | product usage; board/operations/sandbox deep dives |
 
 This file is hand-maintained session state: where the project stands,
 how to get productive, and the pitfalls that already bit someone.

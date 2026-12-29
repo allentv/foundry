@@ -273,6 +273,7 @@ a `schedule:` line on `report.yaml` for periodic in-flight snapshots.
 | [docs/board.md](docs/board.md) | Dashboard / task board — screens and the action allowlist |
 | [docs/operations.md](docs/operations.md) | Tuning, the watch loop (event reconciliation), and the shadow advisor |
 | [docs/sandbox.md](docs/sandbox.md) | Offline end-to-end suite and the `--live` cost warning |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Component map, execution layers, lifecycle, run history, enforcement layers |
 | [AGENTS.md](AGENTS.md) | Hard rules, layout, process, verification gate (auto-loaded for agents) |
 | [MEMORY.md](MEMORY.md) | Session bootstrap: current state, checklist, pitfalls |
 | [docs/ui/critique-findings.md](docs/ui/critique-findings.md) | UI critique backlog |

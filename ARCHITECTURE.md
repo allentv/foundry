@@ -27,9 +27,14 @@ graph TD
     CLI -->|"dagu start or dry via execx"| DAGU["dagu workflows in dagu/"]
     DAGU -->|"foundry dispatch step"| MAIN
     DAGU -->|"harness.run provider omp"| OMP["omp sessions with extension/index.ts"]
-    CLI --> EX["internal/execx ExecInherit and Capture"]
+    CLI --> EX["internal/execx ExecInherit, Capture, Start"]
     DISP --> EX
     BOARD --> EX
+    DISP --> JR["internal/journal<br/>append-only run history"]
+    DISP --> WD["internal/watchdog<br/>claim watchdog, read-only"]
+    DISP --> ADV["internal/advisor<br/>shadow run evaluator"]
+    CLI --> REG["internal/registry<br/>shared target registry"]
+    BOARD --> REG
     EX --> GH["gh CLI"]
     EX --> GIT["git"]
     BOARD --> API["/api/board JSON"]
@@ -46,12 +51,21 @@ graph TD
   means a new file with an `init()` — never an edit to `main.go` or a sibling.
 - **`internal/execx` is the process seam.** Every `gh`, `git`, `dagu`, and
   `sh` invocation in a command package goes through the package-level
-  function variables `ExecInherit` (stdio attached, returns an exit code) and
-  `Capture` (captures stdout, returns an error with the stderr tail). Direct
+  function variables `ExecInherit` (stdio attached, returns an exit code),
+  `Capture` (captures stdout, returns an error with the stderr tail), and
+  `Start` (detached spawn with a log file, returns an error — the board's
+  action spawns and the watch loop's follow-ups use it). Direct
   `os/exec` in command packages is forbidden; tests swap the variables for
   recorders/fakes, which is why the test suite needs no PATH stubbing.
   `execx.RequireEnv` / `EnvOr` provide the dispatch commands' env contract
   with `FOUNDRY:`-prefixed failures.
+- **`internal/registry`** is the shared target registry (path, read,
+  atomic write), imported by both `internal/cli` and `internal/board`; the
+  command packages still never import each other.
+- **`internal/journal`** owns the run-history state in the sibling dir
+  (journal, checkpoints, write-ahead inbox); **`internal/watchdog`**
+  evaluates claims against it read-only and fail-closed; **`internal/advisor`**
+  scores completed runs strictly out of the control loop.
 - **`webui/`** is the embedded board UI (`go:embed` of `index.html`), served
   by `internal/board` — it has no build step of its own.
 
@@ -73,9 +87,12 @@ plain code    ->  dispatch commands + the extension: verdicts, labels,
 Everything operates **from outside the target checkout**:
 
 - Factory state lives in a sibling directory `<repo>-foundry/`:
-  `worktrees/job-<n>` (one git worktree per task) and `jobs/<n>.base` (the
-  base sha recorded at claim time, later used as the push-lease pin). The
-  only footprint inside the target is git's own `.git/worktrees/` registry.
+  `worktrees/job-<n>` (one git worktree per task), `jobs/<n>.base` (the
+  base sha recorded at claim time, later used as the push-lease pin), and —
+  as of the run-journal change — `journal/` (append-only history +
+  checkpoints + quarantine), `inbox/` (write-ahead messages), `evaluations/`
+  (shadow scores), and `logs/` (detached follow-up output). The only
+  footprint inside the target is git's own `.git/worktrees/` registry.
 - Agent sessions get **no GitHub credential**: workflows set `GH_TOKEN=` and
   `GITHUB_TOKEN=` empty and point `GH_CONFIG_DIR` at the foundry checkout's
   empty `.gh-empty/`. Only dispatcher commands push or touch GitHub.
@@ -214,6 +231,49 @@ refuses to start while ≥ `stop_if` (default 3) PRs labeled `factory:review`
 await a human — pending judgment, not agent throughput, is the binding
 constraint.
 
+## Run history, reconciliation, and the watchdog
+
+Sessions can die mid-workflow, and GitHub keeps moving while they do.
+Both gaps close with write-ahead local state, all inside
+`<repo>-foundry/` — never the target:
+
+- **Journal + checkpoints** (`internal/journal`) — append-only JSONL per
+  issue (`journal/<issue>.log`, entries `{seq, ts, kind, event_id,
+  payload}`), fsynced *before* the action each entry authorizes;
+  malformed complete records quarantine loudly, a torn tail is repaired on
+  open, and `journal/<issue>.ckpt` bounds recovery to summary + tail.
+- **Write-ahead inbox** — message files under `inbox/<issue>/`, keyed by
+  source event ID (comment URL, review instance, label transition),
+  consumed by rename: at-least-once delivery with exactly-once effects.
+- **`foundry dispatch recover`** — the replacement session's entry point:
+  resume the lease through claim semantics, drain and announce the inbox
+  (or its explicit emptiness), rebuild context from checkpoint + tail,
+  then reconcile the live level.
+- **`foundry dispatch watch`** — the registry-driven reconciler, one pass
+  per scheduled tick (`dagu/watch.yaml`): read-only `gh` fetches,
+  level-based diff against the journal, write-ahead of every new event,
+  then dispatch of the existing CLI entry points (PR comment → `review`,
+  issue comment or verdict-label transition → `triage`,
+  `CHANGES_REQUESTED` → `implement`; approvals queue without spawning).
+  First-ever observation of an issue is a **baseline**: recorded, never
+  spawned. One shared rate budget backs off on 403; a failing target
+  prints its phase and exits 1 while siblings continue; no registry or no
+  credential refuses with exit 2 *before anything is recorded*.
+- **Watchdog** (`internal/watchdog`) — after the pool, one sequential
+  read-only pass: a progress TTL over journal writes, worktree commits and
+  lease touches, plus NACK-loop detection over consecutive identical
+  verdict rounds with no push between. Evaluation errors fail **closed**
+  into an escalation, never a healthy pass; applying one rides the fixed
+  handoff path — `factory:needs-human` label, one evidence comment, one
+  `escalation` journal entry — idempotent per episode across passes.
+- **`foundry dispatch evaluate`** (`internal/advisor`) — scores a
+  completed run against `dagu/rubrics/evaluate.md` from local evidence
+  plus read-only label reads, writes one artifact under
+  `evaluations/<issue>/`, and **never gates** anything.
+
+Specs: `run-journal`, `agent-inbox`, `event-reconciler`, `run-watchdog`,
+`run-advisor`.
+
 ## Board data flow
 
 ```mermaid
@@ -273,6 +333,7 @@ alone. No external PM system is consulted.
 | In-session block | `extension/index.ts` charter gate, loaded via `omp --extension` | charter set but broken ⇒ **every** write blocked; charter unset ⇒ inert |
 | Deterministic gate | `foundry dispatch gate`, a dispatcher step outside the session | missing/empty/malformed conf ⇒ `MISCONFIGURED`, exit 2, fail-closed |
 | Cold verification | fresh omp session, `output_schema` verdict | dispatcher checks the schema verdict; revert-and-prove is in the rubric |
+| Claim watchdog | `foundry dispatch watch` watchdog pass, sibling-dir reads only | unreadable claim state ⇒ escalation (park), never a healthy pass |
 | Merge | branch protection + a human | nothing here merges; draft PRs only |
 
 - **`policy/CHARTER.md`** is human-owned intent: the machine-read
@@ -292,7 +353,9 @@ alone. No external PM system is consulted.
   `FOUNDRY_CHARTER` value — every failure prints a fix line.
 - **Behavioral contracts** live in `openspec/specs/`, one per component:
   `factory-cli`, `gate-checks`, `triage-verdicts`, `work-claims`,
-  `work-handoff`, `test-proofing`, `trust-register`, `factory-board`. Exit
+  `work-handoff`, `test-proofing`, `trust-register`, `factory-board`,
+  `run-journal`, `agent-inbox`, `event-reconciler`, `run-watchdog`,
+  `run-advisor`. Exit
   codes, `FOUNDRY_GATE:`/`FOUNDRY:`/`FOUNDRY_TRIAGE:`/`FOUNDRY_REVIEW:`
   lines, and the label/branch vocabulary are contract — they change only
   with the spec, in the same commit. The board's label/branch constants and
@@ -338,4 +401,7 @@ target, always.
 | Protected paths / tiers / stop conditions | `policy/CHARTER.md` |
 | How the model is judged | `dagu/rubrics/*.md` + `output_schema` enums |
 | Workflow ordering, timeouts, back-pressure | `dagu/*.yaml` |
+| Reconciliation, escalation, session recovery | `internal/dispatch` (`watch`, `recover`, `escalate`) + `internal/watchdog` |
+| Run history, checkpoints, write-ahead inbox | `internal/journal` + the run-journal specs |
+| Run scoring (out of the control loop) | `internal/advisor` + `dagu/rubrics/evaluate.md` |
 | Behavior contract | `openspec/` change first, spec + code in the same commit |
