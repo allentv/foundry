@@ -61,21 +61,28 @@ const (
 // in the journal package, which the watchdog reads through Replay.)
 type Config struct {
 	// TTL is the maximum age of the newest progress signal before a
-	// claim is escalated as stale. Zero means the 2h default.
+	// claim is escalated as stale. Zero means DefaultTTL.
 	TTL time.Duration
 	// RoundCap is the number of identical consecutive verdicts with no
-	// intervening push that parks the issue. Zero means the default 3.
+	// intervening push that parks the issue. Zero means DefaultRoundCap.
 	RoundCap int
 	// Now is the evaluation clock. Nil means time.Now.
 	Now func() time.Time
 }
 
+// The default thresholds. The watch flags default to these same
+// constants, so the two cannot drift (add-run-journal-followups D4).
+const (
+	DefaultTTL      = 2 * time.Hour
+	DefaultRoundCap = 3
+)
+
 func (c Config) withDefaults() Config {
 	if c.TTL <= 0 {
-		c.TTL = 2 * time.Hour
+		c.TTL = DefaultTTL
 	}
 	if c.RoundCap <= 0 {
-		c.RoundCap = 3
+		c.RoundCap = DefaultRoundCap
 	}
 	if c.Now == nil {
 		c.Now = time.Now

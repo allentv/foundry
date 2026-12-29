@@ -37,10 +37,22 @@ func runWatch(args []string) int {
 	workers := fs.Int("workers", defaultWatchWorkers, "parallel repo passes per tick")
 	rate := fs.Float64("rate", defaultWatchRate, "shared gh queries per second")
 	burst := fs.Float64("burst", defaultWatchBurst, "rate limiter burst")
+	ttl := fs.Duration("ttl", watchdog.DefaultTTL,
+		"watchdog progress TTL for this pass (stale threshold)")
+	roundCap := fs.Int("round-cap", watchdog.DefaultRoundCap,
+		"identical verdict rounds with no push before a NACK escalation")
 	if err := fs.Parse(args); err != nil {
 		fmt.Printf("FOUNDRY: watch refused: %v\n", err)
 		return 2
 	}
+	if *ttl <= 0 || *roundCap < 1 {
+		fmt.Printf("FOUNDRY: watch refused: -ttl and -round-cap must be positive (ttl=%s round-cap=%d)\n",
+			*ttl, *roundCap)
+		return 2
+	}
+	// Flag defaults are the watchdog's own constants, so an untuned
+	// invocation behaves exactly as before the flags existed.
+	wdCfg := watchdog.Config{TTL: *ttl, RoundCap: *roundCap}
 
 	targets := registry.Read()
 	if len(targets) == 0 {
@@ -82,7 +94,7 @@ func runWatch(args []string) int {
 	// failures; an application failure or a target-level evaluation
 	// failure is a diagnosable non-zero tick.
 	for _, target := range targets {
-		for _, d := range watchdog.Evaluate(watchdog.Config{}, journal.StateDir(target)) {
+		for _, d := range watchdog.Evaluate(wdCfg, journal.StateDir(target)) {
 			if d.Issue == "" {
 				fmt.Printf("FOUNDRY: watch: watchdog evaluation failed target=%s: %s\n",
 					target, d.Reason)

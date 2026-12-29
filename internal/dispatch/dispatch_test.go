@@ -167,6 +167,7 @@ func TestCommandInventory(t *testing.T) {
 		"evaluate":      true,
 		"watch":         true,
 		"recover":       true,
+		"prune":         true,
 	}
 	if len(Commands) != len(want) {
 		t.Fatalf("Commands has %d entries, want %d: %v", len(Commands), len(want), Commands)
