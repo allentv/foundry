@@ -79,6 +79,11 @@ never writes into a target checkout, draft PRs only — humans merge.
 - **Never write into a target repository** (config, templates, state) —
   from code, tests, or docs examples. State is always sibling/`~/.config`.
 
+## Style
+
+- Rules in `.agents/rules/` (always-apply, reach task subagents too —
+  e.g. the Go multi-value return shape).
+
 ## Where things live
 
 - Behavior contracts: `openspec/changes/<change>/specs/` (open) — these,
