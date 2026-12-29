@@ -86,8 +86,17 @@ never writes into a target checkout, draft PRs only — humans merge.
 
 ## Where things live
 
-- Behavior contracts: `openspec/changes/<change>/specs/` (open) — these,
+- Behavior contracts: `openspec/specs/<capability>/spec.md` (synced main
+  specs) and `openspec/changes/<change>/specs/` (open changes) — these,
   not the README, are the source of truth for what commands must do.
+- Run history and reconciliation state live in the sibling
+  `<repo>-foundry/` dir (`journal/`, `inbox/`, `evaluations/`, `logs/` —
+  `internal/journal`): `foundry dispatch watch` reconciles every registry
+  target once per tick (one shared gh rate budget, credential preflight
+  refuses with exit 2 before recording), `foundry dispatch recover`
+  rebuilds a session from checkpoint + inbox, `foundry dispatch evaluate`
+  scores a run out-of-loop. The dispatch verb set is pinned by
+  `TestCommandInventory` — adding a verb updates its `want` map.
 - Workflows + their prompt files: `dagu/` (prompt paths must be **literal
   and DAG-dir-relative** — no `${params}`, no `..`; dagu rejects both).
 - Workflow env contracts are frozen: `TARGET_REPO`, `ISSUE`, `PR`,
