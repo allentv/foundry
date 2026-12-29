@@ -173,10 +173,11 @@ file.
 
 ## Not in this repo
 
-- No `.agents/` directory (yet): OpenSpec's skills are machine-level in
-  `~/.agents/skills/`, and a second project rules-folder would split the
-  guidance surface. Add `.agents/skills/` only when project-scoped skills
-  actually exist.
+- `.agents/skills/` holds the project-added skills (`go-toolchain-bump`,
+  `selective-commits`) — repeatable procedures distilled from factory
+  work. OpenSpec's skills stay machine-level in `~/.agents/skills/`; add
+  another project skill only for a genuinely repo-specific or
+  learned-here procedure, never a second copy of machine-level guidance.
 - No target-repo setup files (`templates/` are *copied by users* or used
   via `gh issue create --body-file`, never installed;
   `templates/workflows/` holds session-start playbook templates for the
