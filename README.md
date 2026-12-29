@@ -224,6 +224,21 @@ checkout) → build → gates (dispatcher-side) → cold verifier → draft PR
 labeled `factory:review`, or the issue parks as `factory:needs-human` with
 the evidence attached. **You merge.**
 
+The board renders that same flow — the drawer draws it as a graph with each
+child's live position, park reasons, and executed-event history:
+
+```mermaid
+flowchart LR
+    Inbox --> Ready --> "In progress" --> "In review" --> Done
+    Inbox -.-> Parked
+    Ready -.-> Parked
+    "In progress" -.-> Parked
+    "In review" -.-> Parked
+    Done -.-> Parked
+    Parked -. requeue .-> "In progress"
+    Parked -. re-triage .-> Inbox
+```
+
 Gate config lookup (`--gates FILE` overrides): `~/.config/foundry/<repo-basename>.conf`
 → `~/.config/foundry/gates.conf` → the bundled `gates.conf`. Advanced: call
 `dagu start …` directly — the CLI only resolves paths and parameters.

@@ -327,10 +327,14 @@ binding `127.0.0.1:7417`, then serves one shared board until interrupted.
   column under the blocking order Parked < Inbox < Ready < In progress <
   In review < Done (Parked overrides everything), a `k/m` progress chip, and
   caps Done at the 20 most recently completed tasks.
-- **Serving** (`server.go`) exposes exactly two routes: `/api/board` (a
-  pinned wire shape — columns in display order, tasks sorted deterministically)
-  and `/` / `/index.html` (the embedded UI); everything else is a 404. There
-  is no mutating endpoint.
+- **Serving** (`server.go`) exposes the read routes — `/api/board` (a
+  pinned wire shape — columns in display order, tasks sorted
+  deterministically), `/api/board/fs` (the onboarding picker's directory
+  listing), and `/api/board/events` (the drawer's journal-projected event
+  history, `{ts, kind}` only) — the allowlisted action routes at
+  `/api/board/actions/<verb>`, and `/` / `/index.html` (the embedded UI);
+  everything else is a 404. Only the action routes can spawn anything, and
+  each spawns its CLI entry point alone.
 
 Two invariants shape the whole package (spec: `factory-board`): the board is
 **planning-approach agnostic** — it reads tasks (issues + bindings) only,
@@ -338,6 +342,31 @@ never planning artifacts, whatever the target's process — and it is
 **engine-invisible** — no dagu run ids, step names, or log paths appear in
 the HTML or the JSON; factory vocabulary only, rendered from git and GitHub
 alone. No external PM system is consulted.
+
+### The stage flow the graph renders
+
+The drawer's flow graph and the board's overview strip draw exactly the
+columns above, in transition order (pinned to the column vocabulary by
+`webui/src/flow.ts`):
+
+```mermaid
+flowchart LR
+    Inbox --> Ready --> "In progress" --> "In review" --> Done
+    Inbox -.-> Parked
+    Ready -.-> Parked
+    "In progress" -.-> Parked
+    "In review" -.-> Parked
+    Done -.-> Parked
+    Parked -. requeue .-> "In progress"
+    Parked -. re-triage .-> Inbox
+```
+
+Solid edges are the projection precedence; dashed edges are park (any
+stage, `factory:needs-human`) and the two resume verbs the drawer offers.
+Child tokens sit on their column, the task token on its weakest-child
+column, and `GET /api/board/events` supplies the per-task executed-event
+timeline beneath the graph — retention-bounded, projected to `{ts, kind}`,
+with "no recorded history" rendered as such rather than as a clean run.
 
 ## Policy and verification
 

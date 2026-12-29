@@ -79,12 +79,12 @@ same parse rule the replay path already applies; quarantined entries
 are skipped, not reported (board is not the quarantine surface).
 
 **D5 — Projection whitelist per kind.** The endpoint emits only
-`{ts, kind, summary}` where `kind ∈ {comment, label, verdict, dispatch,
-escalation, baseline}` and `summary` is built from a per-kind whitelist
-of factory-vocabulary fields (label name, verdict word, dispatch verb).
-Raw `payload`, `argv`, `event_id` internals, and log paths are never
-serialized. Unknown kinds project to `kind: "event"` with empty
-summary rather than echoing raw payload.
+`{ts, kind}` — the spec pins entries to kind and timestamp literally —
+where `kind ∈ {comment, label, verdict, escalation}` (the kinds the
+journal actually writes) and every unrecognized kind projects to
+`kind: "event"` rather than echoing the raw payload. Raw `payload`
+(including the `argv` the write-ahead path injects), excerpts, and log
+paths are never serialized.
 
 **D6 — Events fetch lifecycle.** The drawer fetches events when it
 opens and re-fetches when the next board payload arrives while open
