@@ -1,6 +1,84 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+
+// Session-start announcement (independent of the charter): every session for
+// an issue is told its drained inbox — or its explicit emptiness — plus the
+// last checkpoint, so the agent acts from that state (design D6).
+function announceSessionStart(pi: ExtensionAPI): void {
+  interface LiveMessage {
+    name: string;
+    ts: string;
+    kind: string;
+    eventID: string;
+  }
+
+  pi.on("session_start", async () => {
+    const targetRepo = process.env.TARGET_REPO;
+    const issue = process.env.ISSUE;
+    if (!targetRepo || !issue) return; // not a foundry session — inert
+    const stateDir =
+      (targetRepo.endsWith("/") ? targetRepo.slice(0, -1) : targetRepo) + "-foundry";
+
+    // Live inbox: only files ending in .msg (consumed/quarantine/tmp are not
+    // live); sorted by ts, then file name.
+    const inboxDir = join(stateDir, "inbox", issue);
+    let names: string[] = [];
+    try {
+      names = readdirSync(inboxDir);
+    } catch {
+      // no inbox yet = explicitly empty
+    }
+    const messages: LiveMessage[] = [];
+    for (const name of names) {
+      if (!name.endsWith(".msg")) continue;
+      try {
+        const parsed = JSON.parse(readFileSync(join(inboxDir, name), "utf8"));
+        if (
+          typeof parsed?.event_id === "string" &&
+          typeof parsed?.kind === "string" &&
+          typeof parsed?.ts === "string"
+        ) {
+          messages.push({ name, ts: parsed.ts, kind: parsed.kind, eventID: parsed.event_id });
+        }
+      } catch {
+        // malformed records are quarantined by the drain, never announced
+      }
+    }
+    messages.sort((a, b) =>
+      a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
+    const inboxDesc =
+      messages.length === 0
+        ? "inbox empty"
+        : `${messages.length} message(s): ` +
+          messages.map((m) => `${m.kind} ${m.eventID}`).join(", ");
+
+    // Last checkpoint; a missing (or unreadable) file means none written yet.
+    let ckptDesc = "no checkpoint written yet";
+    try {
+      const ckpt = JSON.parse(readFileSync(join(stateDir, "journal", `${issue}.ckpt`), "utf8"));
+      if (typeof ckpt?.seq === "number") {
+        const summary =
+          typeof ckpt.summary === "string" ? ckpt.summary.replace(/\s+/g, " ").trim() : "";
+        ckptDesc = `checkpoint seq ${ckpt.seq}` + (summary ? `: ${summary}` : "");
+      }
+    } catch {
+      // no checkpoint written yet
+    }
+
+    const line = `FOUNDRY session start (${issue}): ${inboxDesc}; ${ckptDesc}.`;
+    await pi.sendMessage(
+      {
+        customType: "foundry-session-start",
+        content: line,
+        display: true,
+        attribution: "agent",
+      },
+      { deliverAs: "nextTurn" },
+    );
+  });
+}
 
 /**
  * Foundry charter gate
@@ -22,6 +100,8 @@ import { basename, dirname, join, resolve, sep } from "node:path";
  * the session (`foundry dispatch gate`), which is the backstop.
  */
 export default function foundryCharterGate(pi: ExtensionAPI) {
+  announceSessionStart(pi);
+
   const charterFile = process.env.FOUNDRY_CHARTER;
   if (!charterFile) return;
 
