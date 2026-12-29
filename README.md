@@ -25,9 +25,14 @@ foundry/
 ├── cmd/foundry/              # main: thin wiring over the two command packages
 ├── webui/                    # dashboard UI: Vite/React source (src/) + committed dist/
 ├── internal/
+│   ├── advisor/              # run scorer behind `dispatch evaluate` (never gates)
+│   ├── board/                # read-only task board backend (dashboard)
 │   ├── cli/                  # user commands (issue, implement, doctor, …)
 │   ├── dispatch/             # workflow commands (claim, gate, triage-decide, …)
-│   └── execx/                # injectable process-runner seam (testability)
+│   ├── execx/                # injectable process-runner seam (testability)
+│   ├── journal/              # append-before-act run history, checkpoints, inbox
+│   ├── registry/             # target registry (~/.config/foundry/targets)
+│   └── watchdog/             # stale-claim / verdict-loop detection for `watch`
 ├── bin/foundry               # built binary (gitignored: installer or go build)
 ├── .golangci.yml             # golangci-lint v2 config (default linter set)
 ├── .mise.toml                # pinned tools + task runners (mise install, mise run …)
@@ -38,7 +43,8 @@ foundry/
 │   ├── implement.yaml        # back-pressure -> claim -> build -> gates -> verifier -> draft PR
 │   ├── review.yaml           # diff -> cold review -> one verdict label
 │   ├── report.yaml           # in-flight queue + review backlog + worktrees
-│   ├── rubrics/              # triage / verify / review rubrics (prompt files)
+│   ├── watch.yaml            # scheduled event reconciliation (registry-driven)
+│   ├── rubrics/              # triage / verify / review / evaluate rubrics (prompt files)
 │   └── prompts/              # implement prompt
 ├── policy/CHARTER.md         # human-owned rules: protected paths, tiers, stop conditions
 ├── extension/index.ts        # in-session charter gate, loaded via omp --extension
@@ -46,10 +52,12 @@ foundry/
 │                             # installed into a target; workflows/ carries the
 │                             # daily-driver presets and durability protocol)
 ├── openspec/                 # spec-driven change artifacts (behavior contracts)
+├── sandbox/                  # offline e2e suite (docker, --network=none) + opt-in --live
 ├── docs/                     # board / operations / sandbox docs + UI critique backlog
 ├── MEMORY.md                 # session bootstrap for a fresh AI agent session
-└── .github/workflows/        # lint: pinned golangci-lint + webui freshness on push/PR;
-                              # release: vet + test + freshness + 4-platform binaries
+└── .github/workflows/        # lint: pinned golangci-lint + webui lint/tests/freshness
+                              # on push/PR; release: vet + test + freshness +
+                              # webui tests + 4-platform binaries
 ```
 
 **Contents:** [Install](#install-single-command) ·
@@ -108,6 +116,8 @@ in `AGENTS.md`, so nothing here requires mise.
 | `mise run doctor` | build, then `./bin/foundry doctor` |
 | `mise run dagu-dry` | `dagu dry` over the four workflows |
 | `mise run check-pins` | assert `.mise.toml` pins match CI and `install.sh` |
+| `mise run sandbox-build` | `docker build -f sandbox/Dockerfile -t foundry-sandbox .` |
+| `mise run sandbox` | `docker run --rm --network=none …` — offline e2e suite in the image |
 
 The linter is **golangci-lint** (`.golangci.yml`, default linter set),
 pinned v2.16.0 — the same version CI pins. CI gates every push and PR to
@@ -218,8 +228,9 @@ Gate config lookup (`--gates FILE` overrides): `~/.config/foundry/<repo-basename
 → `~/.config/foundry/gates.conf` → the bundled `gates.conf`. Advanced: call
 `dagu start …` directly — the CLI only resolves paths and parameters.
 
-For run history and scheduled runs: `dagu server` (the engine's own UI), and
-a `schedule:` line on `report.yaml` for periodic in-flight snapshots.
+For run history and scheduled runs: `dagu server` (the engine's own UI), the
+shipped `dagu/watch.yaml` schedule (event reconciliation on a cron tick), or a
+`schedule:` line on `report.yaml` for periodic in-flight snapshots.
 
 ## Safety model
 
