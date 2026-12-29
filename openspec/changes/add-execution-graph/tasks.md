@@ -60,15 +60,17 @@
 
 ## 5. Integration gate
 
-- [ ] 5.1 Run `pnpm lint` and `pnpm build` in `webui/`, commit the
+- [x] 5.1 Run `pnpm lint` and `pnpm build` in `webui/`, commit the
       regenerated `webui/dist/` with the source change, then run
       `mise run verify` and confirm the whole gate (fmt → vet → test →
       lint) is green.
-- [ ] 5.2 Drive the real surface: start the dashboard, open a task
+- [x] 5.2 Drive the real surface: start the dashboard, open a task
       drawer, and observe the graph tokens, park reasons, and timeline
       rendering from live board data — verifying the UI (text
       equivalent present, no console errors, strip counts match the
-      board lanes).
+      board lanes). Verified live against temporary kayak-lab fixture
+      state (issues/labels/state dir created, observed, then removed;
+      repo restored to pristine).
 
 ## Workflow follow-up
 
