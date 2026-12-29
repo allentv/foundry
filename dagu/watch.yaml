@@ -7,7 +7,8 @@ params:
   - name: foundry
     type: string
     required: true
-    description: Absolute path to this foundry repo
+    default: /home/allen/workspace/github/foundry
+    description: This checkout (update if the factory moves) — the scheduler passes no params
 
 schedule: "CRON_TZ=UTC */10 * * * *"
 
