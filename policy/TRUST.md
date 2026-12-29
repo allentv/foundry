@@ -1,6 +1,6 @@
 # Trust Register
 
-Every assumption the README's five enforcement layers rest on, named here
+Every assumption the README's six enforcement layers rest on, named here
 with a sign-off owner and the check or layer that backs it — so
 accountability cannot silently drift out of the checkout. `foundry doctor`
 requires this file and the `## Assumptions` heading; entry coverage is
@@ -28,6 +28,11 @@ Each entry: assumption — Owner — backing check or layer.
 
 - The verifier is a second session on the same model — independent context, not independent model (self-judging). Owner: Allen (maintainer). Backing: the dispatcher checks its schema verdict.
 - Receipt and proof text is advisory, never machine-gated — the verifier could pad it. Owner: Allen (maintainer). Backing: gates, revert-the-fix proof, human merge.
+
+### Claim watchdog (`foundry dispatch watch`, watchdog pass)
+
+- Escalation can only park — a false positive costs one human look (a `factory:needs-human` label and an evidence comment), never state, worktree, lease, or a push. Owner: Allen (maintainer). Backing: evaluation is fail-closed (unreadable claim state escalates, never passes healthy) and escalation is idempotent per episode — two passes over the same stale claim produce exactly one comment (watch integration test).
+- Progress TTL (2h) and the NACK round cap (3) are timing guesses tuned for a human-scale factory, not derived values. Owner: Allen (maintainer). Backing: both are config knobs (`watchdog.Config`); a wrong escalation is reversible — remove the label, the comment stays as the audit trail.
 
 ### Merge boundary (branch protection, human merges)
 
