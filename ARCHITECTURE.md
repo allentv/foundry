@@ -342,13 +342,13 @@ alone. No external PM system is consulted.
   change so tuning applies mid-session. Its known gap is named honestly:
   bash redirection is not chartered (the gate parses write-tool payloads),
   and the dispatcher-side gate is the backstop.
-- **`policy/TRUST.md`** is the trust register: every assumption the five
+- **`policy/TRUST.md`** is the trust register: every assumption the six
   enforcement layers rest on, each with an owner and its backing check or
   layer, under a required `## Assumptions` heading.
 - **`foundry doctor`** is the prerequisite gate, run by the installer and
   the first command anyone should run: omp / dagu / gh on PATH, `gh auth
   status`, the required checkout files (`policy/*`, `gates.conf`,
-  `extension/index.ts`, the four DAGs, rubrics, prompt, `webui/index.html`,
+  `extension/index.ts`, the five DAGs, rubrics, prompt, `webui/index.html`,
   `bin/foundry`), the charter heading, the register heading, and any
   `FOUNDRY_CHARTER` value — every failure prints a fix line.
 - **Behavioral contracts** live in `openspec/specs/`, one per component:

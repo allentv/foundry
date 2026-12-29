@@ -7,7 +7,7 @@
 //     fail-fast usage error when the registry holds no
 //     checkout). With arguments:
 //     allentv-foundry <issue|triage|implement|review|report|dashboard|doctor|upgrade|version|help>
-//   - workflows:  foundry dispatch <claim|gate|triage-decide|open-pr|review-decide|report>
+//   - workflows:  foundry dispatch <claim|gate|triage-decide|open-pr|review-decide|report|watch|recover|evaluate>
 //
 // Command packages own their inventories (init() self-registration inside
 // internal/cli, internal/dispatch, and internal/board) so the namespaces
@@ -44,7 +44,7 @@ func run(args []string) int {
 
 	if args[0] == "dispatch" {
 		if len(args) < 2 {
-			fmt.Fprintln(os.Stderr, "foundry: dispatch needs a subcommand (claim|gate|triage-decide|open-pr|review-decide|report)")
+			fmt.Fprintln(os.Stderr, "foundry: dispatch needs a subcommand (claim|gate|triage-decide|open-pr|review-decide|report|watch|recover|evaluate)")
 			return 1
 		}
 		fn, ok := dispatch.Commands[args[1]]
