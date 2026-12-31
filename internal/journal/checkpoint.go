@@ -39,6 +39,27 @@ func (l *Log) ReadCheckpoint() (ck Checkpoint, ok bool, err error) {
 	return ck, true, nil
 }
 
+// ReadCheckpointOf returns issue's checkpoint under stateDir — the
+// strictly read-only sibling of the method form: it never creates the
+// journal directory, never truncates, never quarantines (the same
+// contract as Read, for projections that only read state).
+func ReadCheckpointOf(stateDir, issue string) (ck Checkpoint, ok bool, err error) {
+	if err := validIssue(issue); err != nil {
+		return Checkpoint{}, false, err
+	}
+	data, err := os.ReadFile(filepath.Join(stateDir, "journal", issue+".ckpt"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return Checkpoint{}, false, nil
+		}
+		return Checkpoint{}, false, err
+	}
+	if err := json.Unmarshal(data, &ck); err != nil {
+		return Checkpoint{}, false, err
+	}
+	return ck, true, nil
+}
+
 // WriteCheckpoint records the compaction watermark durably. Callers
 // trigger it when the tail since the last checkpoint exceeds a bound
 // (MaybeCheckpoint) or at session end (spec: checkpoints bound recovery
