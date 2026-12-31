@@ -188,12 +188,13 @@ file.
 
 ## Not in this repo
 
-- `.agents/skills/` holds the project-added skills (`go-toolchain-bump`,
-  `selective-commits`) — repeatable procedures distilled from factory
-  work; the docs-site skill (`vitepress-site`) lives in
-  `TerminalSkills/skills/`. OpenSpec's skills stay machine-level in `~/.agents/skills/`; add
-  another project skill only for a genuinely repo-specific or
-  learned-here procedure, never a second copy of machine-level guidance.
+- `.agents/skills/` holds the skills: the project-added ones
+  (`go-toolchain-bump`, `selective-commits`, `vitepress-site` — repeatable
+  procedures distilled from factory work) plus `vitepress`, installed
+  verbatim from the TerminalSkills/skills catalog (Apache-2.0). OpenSpec's
+  skills stay machine-level in `~/.agents/skills/`; add another
+  project skill only for a genuinely repo-specific or learned-here
+  procedure, never a second copy of machine-level guidance.
 - No target-repo setup files (`templates/` are *copied by users* or used
   via `gh issue create --body-file`, never installed;
   `templates/workflows/` holds session-start playbook templates for the
