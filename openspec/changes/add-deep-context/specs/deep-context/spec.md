@@ -43,8 +43,9 @@ bytes=…` line reporting the cost footprint.
 - **WHEN** `dispatch context -depth pack` runs without a usable GitHub
   credential
 - **THEN** the command refuses with exit 2 and a `FOUNDRY:` line naming
-  the missing prerequisite, and nothing (no partial pack, no GitHub calls,
-  no external fetches) is produced
+  the missing prerequisite, and nothing else runs — no partial pack, no
+  content query, no external fetch (the mandated `gh api user` preflight
+  itself is the only GitHub call)
 
 ### Requirement: Depth modes preserve existing behavior
 
@@ -72,7 +73,7 @@ depth value SHALL fail fast as a usage error (exit 2).
 External source endpoints (JIRA, Confluence) SHALL be configured per
 target in `~/.config/foundry/` (never inside a target checkout, never in
 the sibling state dir), fetched only with stdlib HTTP, and treated as
-advisory: a source that is unconfigured, unreachable, unauthorized, or
+advisory: a *configured* source that is unreachable, unauthorized, or
 malformed SHALL be omitted from the pack with a `FOUNDRY:` line naming
 the source and reason, while the command still exits 0 with the remaining
 sections intact.
@@ -82,7 +83,8 @@ sections intact.
 - **WHEN** `dispatch context -depth pack` runs with no per-target context
   config present
 - **THEN** the pack contains the GitHub and local-history sections only,
-  no external fetch is attempted, and the command exits 0
+  no external fetch is attempted, no warning line is emitted
+  (unconfigured is the normal state), and the command exits 0
 
 #### Scenario: Configured source unreachable
 

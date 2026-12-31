@@ -83,14 +83,20 @@ and never gate. See proposal.md for motivation.
    never inside the target, never in the sibling state dir (state is
    machine-written, config is human-owned).
 
-5. **The pack is stdout-only; permission-filtered content is ephemeral
-   by default.** The verb persists nothing — no cache of external
-   content — so a pack reflects the operator's permissions at fetch time
-   and can't be replayed after access is revoked. What survives is the
-   task's own artifacts (journal events, the synthesis brief), which
-   already follow the sibling-state conventions. Alternative rejected:
-   a pack cache in the state dir — cheap to build, but retains
-   permission-filtered content indefinitely and duplicates journal.
+5. **The verb persists nothing; the workflow's handoff file is
+   short-lived and private.** The verb prints the pack to stdout only —
+   no cache of external content in Go. The workflow still needs the pack
+   as a named file for the compose handoff (env vars cap a single string
+   at 128 KiB on Linux; packs carry full evaluation artifacts), so the
+   fetch step writes `<state>/context/<issue>.pack.md` under `umask 077`
+   (0600) in the sibling state dir and compose deletes it immediately
+   after use — a leftover exists only if a run crashes between fetch and
+   compose, and the next run of that issue overwrites it. dagu's own
+   step logs retain the fetch stdout copy under dagu's retention
+   controls (its cleanup/rm commands), which is where pack history is
+   governed from, not foundry's. Alternative rejected: a permanent pack
+   cache in the state dir — retains permission-filtered content
+   indefinitely, exactly what D5 argues against.
 6. **Synthesis agent rides the existing `harness.run` pattern.**
    `dagu/implement.yaml` gains a `context` param (`shallow|pack|deep`,
    default `pack`) and, at `deep`, a synthesis step: stdin = pack from
@@ -99,11 +105,22 @@ and never gate. See proposal.md for motivation.
    each recorded assumption against the checkout, emit brief with
    verdicts), env stripped of gh credentials exactly like the grader
    step, timeout bounded (e.g. 600s, same order as triage grading).
-   Output brief is prepended to the implement session's stdin. Fallback: step failure →
-   pack alone + `FOUNDRY:` line (decided in spec). Alternative rejected:
-   a dispatcher-spawned background agent — it would need credentials for
-   nothing (the pack is already fetched) and would complicate dagu's
-   ownership of step ordering.
+   The brief returns as the step's named output (`output: BRIEF`),
+   which dagu resolves **in the compose step's env only**: model output
+   never enters a `run:` block as text (dagu does not expand bare
+   output tokens like `${BRIEF}` inside `run:` — they stay shell-owned —
+   but the env route removes the ambiguity entirely: no quoting, no
+   splice). Compose prepends the brief only when three guards hold —
+   `${synth.exit_code}` is 0, the env value is real text (a skipped
+   step leaves the literal `${BRIEF}`), and it carries the prompt's
+   required `## Assumption verdicts` heading (usability) — otherwise it
+   falls back to the pack with the spec's `FOUNDRY:` line. Compose also
+   fail-closes on a missing/empty pack file (a failed fetch must never
+   reach the task session with empty stdin) and deletes the pack file
+   after the handoff (D5). Alternative rejected: a dispatcher-spawned
+   background agent — it would need credentials for nothing (the pack
+   is already fetched) and would complicate dagu's ownership of step
+   ordering.
 
 7. **Verb inventory pin.** `TestCommandInventory`'s `want` map gains
    `context` in the same commit as the verb (code-level pin; no existing
