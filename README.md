@@ -40,12 +40,12 @@ foundry/
 ├── dagu/                     # workflows + their prompt files (dagu requires
 │   │                         # prompt paths literal & DAG-dir-local — no `..`)
 │   ├── triage.yaml           # issue -> graded submission -> labels (decided in code)
-│   ├── implement.yaml        # back-pressure -> claim -> build -> gates -> verifier -> draft PR
+│   ├── implement.yaml        # back-pressure -> claim -> context -> build -> gates -> verifier -> PR
 │   ├── review.yaml           # diff -> cold review -> one verdict label
 │   ├── report.yaml           # in-flight queue + review backlog + worktrees
 │   ├── watch.yaml            # scheduled event reconciliation (registry-driven)
 │   ├── rubrics/              # triage / verify / review / evaluate rubrics (prompt files)
-│   └── prompts/              # implement prompt
+│   └── prompts/              # implement + context (synthesis) prompts
 ├── policy/CHARTER.md         # human-owned rules: protected paths, tiers, stop conditions
 ├── extension/index.ts        # in-session charter gate, loaded via omp --extension
 ├── templates/                # issue body + workflow playbook templates (never

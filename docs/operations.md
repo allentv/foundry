@@ -92,6 +92,72 @@ above — non-positive values refuse with exit 2, and the flag defaults
 are the watchdog's own constants, so an untuned invocation behaves
 exactly as before the flags existed.
 
+## Context packs (`dispatch context`)
+
+`foundry dispatch context` is the workflows' single entry point for
+per-issue context. Two depths on the verb, one more on the workflow axis:
+
+- `-depth shallow` (default) — byte-for-byte the issue JSON the fetch
+  steps consumed before this verb existed (`gh issue view --json
+  title,body,labels` compatible), so triage's default fetch is a no-op
+  switch.
+- `-depth pack` — the deterministic markdown context pack: current
+  issue, related GitHub work, local run history (journal checkpoints,
+  evaluation artifacts), and any configured external sources, in a
+  stable section order.
+- workflow depth `deep` (`context` param on `dagu/implement.yaml`,
+  default `pack`) — the pack plus a read-only synthesis step
+  (`dagu/prompts/context.md`) that verifies every assumption recorded in
+  the pack's run history against the current checkout and prepends its
+  brief to the implement session's stdin. `dagu/triage.yaml` always
+  fetches at the default `shallow`.
+
+Every run ends with exactly one footprint line on STDERR:
+
+```text
+FOUNDRY: context issue=… depth=… sections=… related=… bytes=…
+```
+
+Failure paths carry only `FOUNDRY:` lines: an unknown `-depth` is a usage
+error (exit 2), and `-depth pack` without a usable GitHub credential
+refuses with exit 2 before any output. The pack is written to the sibling
+state dir (`<repo>-foundry/context/<issue>.pack.md`) by the workflow —
+never inside the target checkout.
+
+**Fallback at `deep`.** The synthesis step is advisory: it can fail, time
+out, or emit an unusable brief, and the task then proceeds with the pack
+alone — compose prints `FOUNDRY: context: synthesis brief unavailable;
+proceeding with the pack` on stderr and continues. Never an exit, never a
+park.
+
+**External sources (optional, fail-soft).** Per-target config lives at
+`~/.config/foundry/context/<owner>/<repo>` (mode 0600), `key=value` lines:
+
+```ini
+jira.base=https://acme.atlassian.net
+jira.user=alice@example.com
+jira.token_env=JIRA_TOKEN
+confluence.base=https://acme.atlassian.net
+confluence.user=alice@example.com
+confluence.token_env=CONF_TOKEN
+```
+
+- **References, never values.** Config entries name an env var holding a
+  credential (`jira.token_env`, `confluence.token_env`); foundry never
+  stores or emits a credential value itself.
+- **Operator identity only.** GitHub reads ride your own authenticated
+  `gh` login; JIRA/Confluence reads use your own token from the referenced
+  env var. A 403/404 omits that section with a `FOUNDRY:` line naming
+  source and status, exit 0, never retried under any other identity.
+- **Unconfigured is fine.** With no config file the pack contains the
+  GitHub and local-history sections only; unreachable or malformed
+  sources are omitted the same fail-soft way.
+
+```sh
+# one pack for one issue (writes only the footprint line to stderr)
+TARGET_REPO=/path/to/checkout ISSUE=42 ./bin/foundry dispatch context -depth pack
+```
+
 ## Retention (`dispatch prune`)
 
 Sibling state grows with every run; `prune` bounds it. It is
