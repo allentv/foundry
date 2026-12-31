@@ -78,16 +78,21 @@ docs/                     # VitePress source dir (srcDir: '..') — markdown sta
     `/foundry/` prefixed automatically; raw-HTML `href`/`src` and
     Vue-bound `:src`/`:href` do NOT — use `withBase()` from `vitepress`.
 
-## Deploy — GitHub Pages (phase 6, not yet wired)
+## Deploy — GitHub Pages (wired in .github/workflows/docs-deploy.yml)
 
-- Repo **Settings → Pages → Source: GitHub Actions**.
-- Workflow needs `permissions: contents: read, pages: write, id-token: write`,
-  then `configure-pages` → build → `upload-pages-artifact` with
-  **`path: docs/website/.vitepress/dist`** (root is `docs/website/`, so the
-  output is NOT the default `docs/.vitepress/dist`) → `deploy-pages`.
-- `lastUpdated: true` reads git history: CI checkouts need
-  `fetch-depth: 0` (the docs job in lint.yml already sets it), else
-  timestamps are wrong in a shallow clone.
+- **Triggers: `v*` tag push (release) or manual `workflow_dispatch`
+  only** — plain main pushes never touch the live site (the lint.yml
+  `docs` job only validates the build). Do not add a `push: branches`
+  trigger without the user asking.
+- `permissions: contents: read, pages: write, id-token: write` +
+  `concurrency: group: pages, cancel-in-progress: false`.
+- Pipeline: checkout (`fetch-depth: 0` for `lastUpdated`) → node 22 +
+  pnpm 12 → `pnpm install --frozen-lockfile` + `pnpm build` in
+  `docs/website` → `configure-pages` (`enablement: true` auto-enables
+  Pages) → `upload-pages-artifact` with
+  **`path: docs/website/.vitepress/dist`** (root is `docs/website/`, so
+  NOT the default `docs/.vitepress/dist`) → `deploy-pages`.
+- Manual test: `gh workflow run docs-deploy` (no tag needed).
 - `cleanUrls` stays off deliberately (portable static hosting); enabling
   it requires a host that serves `/x` for `/x.html` without redirects.
 

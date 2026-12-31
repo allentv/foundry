@@ -180,9 +180,13 @@ docker run --rm --network=none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:
 
 CI runs `go vet`, `go test`, and pinned golangci-lint
 (`golangci/golangci-lint-action@v9`, `version: v2.16.0`) on tag builds,
-plus a lint workflow on every push and PR to `main`; both also rebuild the
-dashboard bundle and fail if the committed `webui/dist/` is stale. A green
-local run is the expected state before any push. If a check fails because of a file
+plus a lint workflow on every push and PR to `main`; both also rebuild
+the dashboard bundle and fail if the committed `webui/dist/` is stale.
+The docs site publishes to GitHub Pages only from
+`.github/workflows/docs-deploy.yml`, triggered by `v*` tags (releases)
+or a manual dispatch — never on plain `main` pushes (lint.yml only
+validates the build). A green local run is the expected state before any
+push. If a check fails because of a file
 outside your change's package, re-scope your check before suspecting the
 file.
 

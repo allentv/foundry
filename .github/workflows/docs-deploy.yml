@@ -1,0 +1,65 @@
+name: docs-deploy
+
+# The docs site publishes ONLY on release tags (v*), never on plain
+# main pushes — main keeps building the site (lint.yml `docs` job) but
+# the live site changes only when a release/tag lands. workflow_dispatch
+# allows a manual test run without pushing a tag.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One Pages deployment at a time; a queued deploy must not cancel the
+# one already serving.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build docs site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # lastUpdated: true reads git history — full fetch or timestamps lie
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - name: Install docs deps
+        working-directory: docs/website
+        run: pnpm install --frozen-lockfile
+      - name: Build docs site (dead links fail the build)
+        working-directory: docs/website
+        run: pnpm build
+      - uses: actions/configure-pages@v4
+        with:
+          # Auto-enable Pages (source: GitHub Actions) if the repo
+          # setting has not been flipped by hand yet.
+          enablement: true
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # root is docs/website/, so the output is NOT the default
+          # docs/.vitepress/dist
+          path: docs/website/.vitepress/dist
+
+  deploy:
+    name: deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
