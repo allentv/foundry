@@ -188,10 +188,10 @@ file.
 
 ## Not in this repo
 
-- `.agents/skills/` holds the skills: the project-added ones
-  (`go-toolchain-bump`, `selective-commits`, `vitepress-site` — repeatable
-  procedures distilled from factory work) plus `vitepress`, installed
-  verbatim from the TerminalSkills/skills catalog (Apache-2.0). OpenSpec's
+- `.agents/skills/` holds the project-added skills (`go-toolchain-bump`,
+  `selective-commits`, `vitepress-site` — repeatable procedures distilled
+  from factory work; `vitepress-site` folds in the generic guidance of
+  the TerminalSkills/skills `vitepress` skill, Apache-2.0). OpenSpec's
   skills stay machine-level in `~/.agents/skills/`; add another
   project skill only for a genuinely repo-specific or learned-here
   procedure, never a second copy of machine-level guidance.

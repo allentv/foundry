@@ -1,13 +1,14 @@
 ---
 name: vitepress-site
-description: Work on the foundry VitePress docs site (docs/website, root at docs/ via srcDir '..'). Load when adding, moving, renaming, or excluding pages; editing nav/sidebar; changing theme tokens or brand colors; bumping vitepress; debugging build failures (dead links, unresolved imports, missing favicon/logo, YAML frontmatter); or touching the docs CI job.
+description: THE skill for VitePress documentation-website work in this repo — the foundry docs site (docs/website, root at docs/ via srcDir '..') plus generic VitePress guidance (config, markdown features, themes, GitHub Pages deploy). Load when adding, moving, renaming, or excluding pages; editing nav/sidebar; changing theme tokens or brand colors; bumping vitepress; debugging build failures (dead links, unresolved imports, missing favicon/logo, YAML frontmatter); or touching the docs CI job.
 ---
 
 # VitePress docs site (foundry)
 
-The site's structure encodes several non-obvious VitePress/pnpm facts.
-Each quirk below was proven by a failing build — re-learning it costs a
-build cycle.
+> Generic VitePress guidance below folds in TerminalSkills/skills'
+> `vitepress` skill v1.1.0 (Apache-2.0, © 2025 Terminal Skills); the
+> quirks are foundry's, each proven by a failing build — re-learning one
+> costs a build cycle.
 
 ## Layout contract
 
@@ -61,6 +62,44 @@ docs/                     # VitePress source dir (srcDir: '..') — markdown sta
 6. **`check-pins` reads the FIRST `version:` line of lint.yml** as the
    golangci-lint pin — the `docs` job must stay after the `lint` job
    (comment in the workflow says so; don't reorder).
+7. **nav/sidebar links are NOT validated** — a typo there builds green
+   and 404s in production. Only in-markdown links fail the build
+   (`[vitepress] 1 dead link(s) found.`), so re-read new sidebar entries
+   by hand.
+8. **Mustaches are Vue code**: `{{ x }}` in prose or inline code is
+   evaluated as a Vue expression. Wrap in `<span v-pre>` or a fenced
+   block. (Foundry docs quote shell `${…}` — safe; fenced template
+   examples are safe.)
+9. **CLI footguns**: `vitepress --help`/`--version` are unimplemented —
+   they START THE DEV SERVER (spawns a background server when run to
+   inspect flags). `vitepress preview` binds all interfaces and honors
+   only `--port` (`--host` is ignored).
+10. **`base` auto-prefixing**: `/x` links in markdown and in config get
+    `/foundry/` prefixed automatically; raw-HTML `href`/`src` and
+    Vue-bound `:src`/`:href` do NOT — use `withBase()` from `vitepress`.
+
+## Deploy — GitHub Pages (phase 6, not yet wired)
+
+- Repo **Settings → Pages → Source: GitHub Actions**.
+- Workflow needs `permissions: contents: read, pages: write, id-token: write`,
+  then `configure-pages` → build → `upload-pages-artifact` with
+  **`path: docs/website/.vitepress/dist`** (root is `docs/website/`, so the
+  output is NOT the default `docs/.vitepress/dist`) → `deploy-pages`.
+- `lastUpdated: true` reads git history: CI checkouts need
+  `fetch-depth: 0` (the docs job in lint.yml already sets it), else
+  timestamps are wrong in a shallow clone.
+- `cleanUrls` stays off deliberately (portable static hosting); enabling
+  it requires a host that serves `/x` for `/x.html` without redirects.
+
+## Vue components (if interactive pages ever land)
+
+- Theme entry today is `export default DefaultTheme`; to register a
+  component switch to
+  `{ extends: DefaultTheme, enhanceApp({ app }) { app.component(…) } }`.
+- Pages render at build time (SSG): wrap anything touching
+  `window`/`document` in `<ClientOnly>`.
+- One-off component: `<script setup>` block directly after the page's
+  frontmatter.
 
 ## Theme rules (Ember brand)
 
@@ -76,6 +115,8 @@ docs/                     # VitePress source dir (srcDir: '..') — markdown sta
 - `webui/src/styles/tokens.css` shares hex values and the one-sheet rule
   but NOT variable names (`--bg/--panel/--ink` ≠ `--surface/--fg`) and
   must never be imported (it carries base HTML styles).
+- `footer.message` renders only on sidebar-less pages (today: the home
+  page) — its absence on content pages is expected, not a bug.
 
 ## Gates
 
