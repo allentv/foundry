@@ -88,11 +88,15 @@ docs/                     # VitePress source dir (srcDir: '..') — markdown sta
   `concurrency: group: pages, cancel-in-progress: false`.
 - Pipeline: checkout (`fetch-depth: 0` for `lastUpdated`) → node 22 +
   pnpm 12 → `pnpm install --frozen-lockfile` + `pnpm build` in
-  `docs/website` → `configure-pages` (`enablement: true` auto-enables
-  Pages) → `upload-pages-artifact` with
+  `docs/website` → `configure-pages` → `upload-pages-artifact` with
   **`path: docs/website/.vitepress/dist`** (root is `docs/website/`, so
   NOT the default `docs/.vitepress/dist`) → `deploy-pages`.
+- Repo **Settings → Pages → Source: GitHub Actions** is a one-time
+  manual flip (done 2026-12-31). `configure-pages` with
+  `enablement: true` FAILS with the default token ("Resource not
+  accessible by integration") — never add it.
 - Manual test: `gh workflow run docs-deploy` (no tag needed).
+- Failed run retry: `gh run rerun <id> --failed`.
 - `cleanUrls` stays off deliberately (portable static hosting); enabling
   it requires a host that serves `/x` for `/x.html` without redirects.
 

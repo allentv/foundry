@@ -41,11 +41,11 @@ jobs:
       - name: Build docs site (dead links fail the build)
         working-directory: docs/website
         run: pnpm build
+      # Pages source (Settings → Pages → GitHub Actions) is a one-time
+      # manual repo setting; enablement: true is NOT usable here — the
+      # default GITHUB_TOKEN cannot create the site ("Resource not
+      # accessible by integration").
       - uses: actions/configure-pages@v4
-        with:
-          # Auto-enable Pages (source: GitHub Actions) if the repo
-          # setting has not been flipped by hand yet.
-          enablement: true
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
