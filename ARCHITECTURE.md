@@ -397,8 +397,8 @@ with "no recorded history" rendered as such rather than as a clean run.
 - **Behavioral contracts** live in `openspec/specs/`, one per component:
   `factory-cli`, `gate-checks`, `triage-verdicts`, `work-claims`,
   `work-handoff`, `test-proofing`, `trust-register`, `factory-board`,
-  `run-journal`, `agent-inbox`, `event-reconciler`, `run-watchdog`,
-  `run-advisor`. Exit
+  `factory-ui`, `execution-graph`, `run-journal`, `agent-inbox`,
+  `event-reconciler`, `run-watchdog`, `run-advisor`. Exit
   codes, `FOUNDRY_GATE:`/`FOUNDRY:`/`FOUNDRY_TRIAGE:`/`FOUNDRY_REVIEW:`
   lines, and the label/branch vocabulary are contract — they change only
   with the spec, in the same commit. The board's label/branch constants and

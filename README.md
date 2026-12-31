@@ -22,7 +22,7 @@ directory.
 ```text
 foundry/
 ├── install.sh                # curl | sh: resolve ref + binary + link CLI + dagu
-├── cmd/foundry/              # main: thin wiring over the two command packages
+├── cmd/foundry/              # main: thin wiring over the three command packages
 ├── webui/                    # dashboard UI: Vite/React source (src/) + committed dist/
 ├── internal/
 │   ├── advisor/              # run scorer behind `dispatch evaluate` (never gates)

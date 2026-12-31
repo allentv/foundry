@@ -17,10 +17,11 @@ how to get productive, and the pitfalls that already bit someone.
 ## What this is
 
 A local-first software factory: dagu = scheduler, omp = worker, one Go
-binary (`bin/foundry`) with two audiences — user CLI
-(`allentv-foundry <cmd>`) and workflow steps (`foundry dispatch <cmd>`).
-Dashboard: `foundry-dash` at http://127.0.0.1:7417 (`webui/` React →
-`webui/dist` via `go:embed`).
+binary (`bin/foundry`) with three audiences — user CLI
+(`allentv-foundry <cmd>`), workflow steps (`foundry dispatch <cmd>`), and
+the read-only board (`allentv-foundry dashboard <repo>`; bare
+`allentv-foundry` boots from the target registry) at
+http://127.0.0.1:7417 (`webui/` React → `webui/dist` via `go:embed`).
 
 ## One-command gate
 

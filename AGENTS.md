@@ -8,11 +8,12 @@ Behavioral contracts live in `openspec/`; exit codes, tests, and CI decide.
 
 A local-first software factory: dagu = clock/state machine, **omp = worker**
 (the only supported harness), plain code = everything else. One Go binary,
-two audiences:
+three audiences:
 
 ```text
 allentv-foundry <cmd>            user CLI          -> internal/cli
 foundry dispatch <cmd>           workflow steps    -> internal/dispatch
+allentv-foundry dashboard        read-only board   -> internal/board
 ```
 
 Targets are operated from the outside: sibling `<repo>-foundry/` state,
@@ -189,7 +190,8 @@ file.
 
 - `.agents/skills/` holds the project-added skills (`go-toolchain-bump`,
   `selective-commits`) — repeatable procedures distilled from factory
-  work. OpenSpec's skills stay machine-level in `~/.agents/skills/`; add
+  work; the docs-site skill (`vitepress-site`) lives in
+  `TerminalSkills/skills/`. OpenSpec's skills stay machine-level in `~/.agents/skills/`; add
   another project skill only for a genuinely repo-specific or
   learned-here procedure, never a second copy of machine-level guidance.
 - No target-repo setup files (`templates/` are *copied by users* or used

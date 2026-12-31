@@ -1,13 +1,16 @@
 // Command foundry is the foundry software-factory CLI and dispatcher.
 //
-// One binary, two audiences:
+// One binary, three audiences:
 //
 //   - users:      allentv-foundry — no arguments is UI mode (BREAKING:
 //     the dashboard served from the target registry;
 //     fail-fast usage error when the registry holds no
 //     checkout). With arguments:
 //     allentv-foundry <issue|triage|implement|review|report|dashboard|doctor|upgrade|version|help>
-//   - workflows:  foundry dispatch <claim|gate|triage-decide|open-pr|review-decide|report|watch|recover|evaluate>
+//   - workflows:  foundry dispatch
+//     <claim|gate|triage-decide|open-pr|review-decide|report|evaluate|watch|recover|prune|context>
+//   - board:      allentv-foundry dashboard <repo> — internal/board registers
+//     `dashboard`; its board actions spawn only allowlisted cli entry points
 //
 // Command packages own their inventories (init() self-registration inside
 // internal/cli, internal/dispatch, and internal/board) so the namespaces
