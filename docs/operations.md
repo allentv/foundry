@@ -120,7 +120,8 @@ FOUNDRY: context issue=… depth=… sections=… related=… bytes=…
 
 Failure paths carry only `FOUNDRY:` lines: an unknown `-depth` is a usage
 error (exit 2), and `-depth pack` without a usable GitHub credential
-refuses with exit 2 before any output. The pack is written to the sibling
+refuses with exit 2 before any output. A missing `TARGET_REPO`/`ISSUE`
+environment variable exits 1, the same as every other dispatch verb. The pack is written to the sibling
 state dir (`<repo>-foundry/context/<issue>.pack.md`) by the workflow —
 never inside the target checkout.
 
