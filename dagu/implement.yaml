@@ -68,6 +68,8 @@ steps:
         pack|deep) depth=pack ;;
         *) echo "FOUNDRY: context: unknown depth: $CONTEXT" >&2; exit 1 ;;
       esac
+      # 0600: the pack can carry permission-filtered external content.
+      umask 077
       mkdir -p "$(dirname "$PACKFILE")" || exit 1
       "${params.foundry}/bin/foundry" dispatch context -depth "$depth" > "$PACKFILE" || exit 1
       cat "$PACKFILE"
@@ -101,14 +103,33 @@ steps:
     depends: synth
     env:
       - BRIEF=${BRIEF}
+      - SYNTH_EXIT=${synth.exit_code}
       - PACKFILE=${params.repo}-foundry/context/${params.issue}.pack.md
     run: |
-      if [ -n "$BRIEF" ] && [ "$BRIEF" != '${BRIEF}' ]; then
+      # Brief is usable only when synthesis succeeded (exit 0), produced
+      # real output (a skipped step leaves the literal ${BRIEF} here),
+      # and carries the prompt's required heading. Anything else falls
+      # back to the pack — announced, never silent.
+      usable=no
+      if [ "$SYNTH_EXIT" = "0" ] && [ -n "$BRIEF" ] && [ "$BRIEF" != '${BRIEF}' ]; then
+        if printf '%s' "$BRIEF" | grep -q '^## Assumption verdicts'; then
+          usable=yes
+        fi
+      fi
+      if [ "$usable" = yes ]; then
         printf '%s\n\n' "$BRIEF"
       else
         echo "FOUNDRY: context: synthesis brief unavailable; proceeding with the pack" >&2
       fi
-      cat "$PACKFILE" || exit 1
+      # Fail-closed on a missing/empty pack (a failed fetch must never
+      # reach the task session with empty stdin), then clean up: the
+      # pack lives only for this handoff (design D5).
+      if [ ! -s "$PACKFILE" ]; then
+        echo "FOUNDRY: context: pack file missing or empty — refusing to start the task" >&2
+        exit 1
+      fi
+      cat "$PACKFILE"
+      rm -f "$PACKFILE"
 
   - id: build
     depends: compose
