@@ -1,6 +1,6 @@
 # Sandbox (end-to-end)
 
-> `foundry` documentation — full map in the [README](../README.md).
+> `foundry` documentation — full map in the [README](https://github.com/allentv/foundry/blob/main/README.md).
 
 
 `sandbox/` is a containerized suite that asserts foundry's entire

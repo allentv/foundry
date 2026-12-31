@@ -83,3 +83,23 @@ jobs:
             fail=1
           fi
           exit "$fail"
+
+  # Keeps this job AFTER lint so check-pins still reads the first
+  # `version:` line of this file as the golangci-lint pin.
+  docs:
+    name: docs site build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - name: Install docs deps
+        working-directory: docs/website
+        run: pnpm install --frozen-lockfile
+      - name: Build docs site (dead links fail the build)
+        working-directory: docs/website
+        run: pnpm build

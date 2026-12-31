@@ -1,0 +1,67 @@
+/*
+ * The one sheet for every rendered docs-site color — same discipline as
+ * webui/src/styles/tokens.css: define each value once here, reference it
+ * with var() everywhere else. Ember concept: warm graphite structure,
+ * one ember accent carries the signature; series --c1..--c6 are the
+ * board's six lane hues so docs diagrams speak the dashboard's language.
+ */
+:root {
+  color-scheme: light;
+
+  --fg: #1c1917;
+  --muted: #57534e;
+  --border: #e0ddd8;
+  --surface: #fbfaf9;
+  --accent: #b45309;
+  --accent-hover: #92400e;
+  --success: #15803d;
+  --warning: #a16207;
+  --error: #b91c1c;
+
+  /* board lane hues: parked, inbox, ready, in progress, in review, done */
+  --c1: #7d4e00;
+  --c2: #424a53;
+  --c3: #0550ae;
+  --c4: #8250df;
+  --c5: #0a6c74;
+  --c6: #116329;
+
+  /* docs vars -> VitePress chrome (default theme follows the sheet) */
+  --vp-c-text-1: var(--fg);
+  --vp-c-text-2: var(--muted);
+  --vp-c-text-3: var(--muted);
+  --vp-c-divider: var(--border);
+  --vp-c-bg: var(--surface);
+  --vp-c-bg-soft: color-mix(in srgb, var(--surface) 96%, var(--fg));
+  --vp-c-bg-mute: color-mix(in srgb, var(--surface) 92%, var(--fg));
+  --vp-c-brand-1: var(--accent);
+  --vp-c-brand-2: var(--accent-hover);
+  --vp-c-brand-3: var(--accent-hover);
+  --vp-c-brand-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --vp-c-tip-1: var(--success);
+  --vp-c-warning-1: var(--warning);
+  --vp-c-danger-1: var(--error);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --fg: #f5f4f2;
+  --muted: #a8a29e;
+  --border: #35322e;
+  --surface: #1a1918;
+  --accent: #f59e0b;
+  --accent-hover: #fbbf24;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --error: #f87171;
+
+  --c1: #d97706;
+  --c2: #8b949e;
+  --c3: #4493f8;
+  --c4: #ab7df8;
+  --c5: #22a3b0;
+  --c6: #2ea043;
+
+  --vp-c-brand-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+}

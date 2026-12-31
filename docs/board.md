@@ -1,6 +1,6 @@
 # Dashboard / task board
 
-> `foundry` documentation — full map in the [README](../README.md).
+> `foundry` documentation — full map in the [README](https://github.com/allentv/foundry/blob/main/README.md).
 
 
 ```sh

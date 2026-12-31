@@ -123,6 +123,14 @@ fi
 exit "$fail"
 '''
 
+[tasks.docs-dev]
+description = "serve the VitePress docs site (docs/website; http://localhost:5173/foundry/)"
+run = "pnpm --dir docs/website run dev"
+
+[tasks.docs-build]
+description = "build the docs site — VitePress fails the build on dead links"
+run = "pnpm --dir docs/website run build"
+
 [tasks.sandbox-build]
 description = "build the e2e sandbox image (docker; see sandbox/README.md)"
 run = "docker build -f sandbox/Dockerfile -t foundry-sandbox ."

@@ -1,0 +1,9 @@
+/* System stack, identical to webui's --font/--font-mono: zero font files,
+ * zero external requests (site promise). Theme imports
+ * vitepress/theme-without-fonts so bundled Inter is never built in. */
+:root {
+  --vp-font-family-base: -apple-system, 'Segoe UI', Helvetica, Arial,
+    sans-serif;
+  --vp-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas,
+    monospace;
+}

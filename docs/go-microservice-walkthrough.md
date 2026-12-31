@@ -686,11 +686,11 @@ existing claim when you re-run.
 
 ## Where to go next
 
-- [`README.md`](../README.md) — install, quickstart, tuning knobs, safety
+- [`README.md`](https://github.com/allentv/foundry/blob/main/README.md) — install, quickstart, tuning knobs, safety
   model, and an honest limitations list.
-- [`ARCHITECTURE.md`](../ARCHITECTURE.md) — component map, the implement
+- [`ARCHITECTURE.md`](https://github.com/allentv/foundry/blob/main/ARCHITECTURE.md) — component map, the implement
   lifecycle sequence, board data flow, and the enforcement-layer table.
-- [`AGENTS.md`](../AGENTS.md) — the hard rules and the `mise run verify`
+- [`AGENTS.md`](https://github.com/allentv/foundry/blob/main/AGENTS.md) — the hard rules and the `mise run verify`
   gate for working on foundry itself.
 - `openspec/specs/` — the behavioral contracts behind every exit code and
   label in this walkthrough (`gate-checks`, `triage-verdicts`,
