@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/allentv/foundry/internal/contextpack"
 	"github.com/allentv/foundry/internal/execx"
@@ -59,7 +60,7 @@ func runContext(args []string) int {
 			}
 			return execx.Capture(dir, name, args...)
 		},
-		Do:     http.DefaultClient.Do,
+		Do:     externalClient.Do,
 		Getenv: os.Getenv,
 	}
 
@@ -85,4 +86,18 @@ func runContext(args []string) int {
 	}
 	fmt.Fprintln(os.Stderr, out.Footprint)
 	return 0
+}
+
+// externalClient bounds external source fetches: a total deadline so a
+// dripping endpoint cannot stall the step, and no https→http downgrade
+// redirects (the Authorization header follows same-host redirects —
+// never let a downgrade carry it in cleartext).
+var externalClient = &http.Client{
+	Timeout: 30 * time.Second,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) > 0 && via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme == "http" {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	},
 }

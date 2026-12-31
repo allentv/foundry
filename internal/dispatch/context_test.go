@@ -172,8 +172,8 @@ func TestContextPackStdoutCarriesOnlyPack(t *testing.T) {
 			return `{"title":"T","body":"B","labels":[],"state":"OPEN"}`, nil
 		case len(args) >= 2 && args[0] == "api" && args[1] == "graphql":
 			return `{"data":{"repository":{"issue":{"timelineItems":{"nodes":[]}}}}}`, nil
-		case len(args) >= 2 && (args[0] == "issue" || args[0] == "pr") && args[1] == "list":
-			return "[]", nil
+		case len(args) > 3 && args[0] == "api" && args[3] == "search/issues":
+			return `{"total_count":0,"items":[]}`, nil
 		}
 		return "", nil
 	})
