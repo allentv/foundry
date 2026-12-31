@@ -22,7 +22,7 @@ steps:
       - ISSUE=${params.issue}
     run: |
       cd "$TARGET_REPO" || exit 1
-      gh issue view "$ISSUE" --json title,body,labels || exit 1
+      "${params.foundry}/bin/foundry" dispatch context || exit 1
 
   - id: grade
     depends: fetch

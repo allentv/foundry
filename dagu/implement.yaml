@@ -1,4 +1,5 @@
-# Implement one issue end to end: back-pressure -> claim -> build -> gates
+# Implement one issue end to end: back-pressure -> claim -> fetch (context
+# pack) -> synth (deep only) -> compose (brief + pack) -> build -> gates
 # (dispatcher-side, fail-closed) -> cold verifier -> draft PR or park.
 # Merge is never automated; a human merges after factory:review.
 
@@ -23,6 +24,14 @@ params:
     type: integer
     default: 3
     description: Refuse to start while this many PRs await human review
+  - name: context
+    type: string
+    default: pack
+    enum: [shallow, pack, deep]
+    description: >-
+      Context depth for the task session: shallow = issue JSON only,
+      pack = deterministic context pack, deep = pack plus a read-only
+      synthesis agent verifying prior recorded assumptions
 
 steps:
   - id: backpressure
@@ -50,12 +59,59 @@ steps:
     env:
       - TARGET_REPO=${params.repo}
       - ISSUE=${params.issue}
+      - CONTEXT=${params.context}
+      - PACKFILE=${params.repo}-foundry/context/${params.issue}.pack.md
     run: |
       cd "$TARGET_REPO" || exit 1
-      gh issue view "$ISSUE" --json title,body,labels || exit 1
+      case "$CONTEXT" in
+        shallow) depth=shallow ;;
+        pack|deep) depth=pack ;;
+        *) echo "FOUNDRY: context: unknown depth: $CONTEXT" >&2; exit 1 ;;
+      esac
+      mkdir -p "$(dirname "$PACKFILE")" || exit 1
+      "${params.foundry}/bin/foundry" dispatch context -depth "$depth" > "$PACKFILE" || exit 1
+      cat "$PACKFILE"
+
+  - id: synth
+    depends: fetch
+    action: harness.run
+    timeout_sec: 600
+    continue_on:
+      failed: true
+      skipped: true
+    preconditions:
+      - condition: "${params.context}"
+        expected: "deep"
+    working_dir: ${params.repo}
+    env:
+      # Synthesis is read-only: no GitHub credential in the session.
+      - GH_TOKEN=
+      - GITHUB_TOKEN=
+      - GH_CONFIG_DIR=${params.foundry}/.gh-empty
+      - FOUNDRY_CHARTER=${params.foundry}/policy/CHARTER.md
+    with:
+      provider: omp
+      prompt_files:
+        - prompts/context.md
+      stdin: ${steps.fetch.stdout}
+      extension: ${params.foundry}/extension/index.ts
+    output: BRIEF
+
+  - id: compose
+    depends: synth
+    env:
+      - BRIEF=${BRIEF}
+      - PACKFILE=${params.repo}-foundry/context/${params.issue}.pack.md
+    run: |
+      if [ -n "$BRIEF" ] && [ "$BRIEF" != '${BRIEF}' ]; then
+        printf '%s\n\n' "$BRIEF"
+      else
+        echo "FOUNDRY: context: synthesis brief unavailable; proceeding with the pack" >&2
+      fi
+      cat "$PACKFILE" || exit 1
 
   - id: build
-    depends: fetch
+    depends: compose
     action: harness.run
     timeout_sec: 1800
     working_dir: ${params.repo}-foundry/worktrees/job-${params.issue}
@@ -71,7 +127,7 @@ steps:
       provider: omp
       prompt_files:
         - prompts/implement.md
-      stdin: ${steps.fetch.stdout}
+      stdin: ${steps.compose.stdout}
       extension: ${params.foundry}/extension/index.ts
 
   - id: gates
