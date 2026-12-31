@@ -59,24 +59,20 @@ func argsJoin(c call) string { return strings.Join(c.args, " ") }
 // fixture: the issue JSON gh returns at pack depth.
 const fixtureIssueJSON = `{"title":"Fix the gate","body":"Prior work: https://jira.example.com/browse/OPS-12 and https://wiki.example.com/wiki/spaces/OPS/pages/999/Runbook","labels":[{"name":"factory:ready"},{"name":"bug"}],"state":"OPEN"}`
 
-const fixtureGraphQL = `{"data":{"repository":{"issue":{"timelineItems":{"nodes":[{"__typename":"ConnectedEvent","subject":{"__typename":"Issue","number":9,"title":"Prior fix","state":"CLOSED","url":"https://github.com/acme/repo/issues/9"}},{"__typename":"CrossReferencedEvent","source":{"__typename":"PullRequest","number":7,"title":"Refactor gates","state":"MERGED","url":"https://github.com/acme/repo/pull/7"}},{"source":null}]}}}}}`
+const fixtureGraphQL = `{"data":{"repository":{"issue":{"timelineItems":{"nodes":[{"__typename":"ConnectedEvent","subject":{"__typename":"Issue","number":9,"title":"Prior fix","state":"CLOSED","url":"https://github.com/acme/repo/issues/9","labels":{"nodes":[{"name":"bug"}]}}},{"__typename":"CrossReferencedEvent","source":{"__typename":"PullRequest","number":7,"title":"Refactor gates","state":"MERGED","url":"https://github.com/acme/repo/pull/7","labels":{"nodes":[{"name":"factory:review"}]}}},{"source":null}]}}}}}`
 
-// labelListFixture returns n disjoint rows for a label, newest first.
-func labelListFixture(label string, start, n int, kind string) string {
-	rows := make([]string, 0, n)
+// searchFixture returns a `gh api search/issues` payload: n newest
+// items out of a larger total, newest first — total_count is what the
+// omitted count is computed from.
+func searchFixture(kind string, total, n int) string {
+	items := make([]string, 0, n)
 	for i := range n {
-		num := start + i
-		// updatedAt desc: larger index = older
-		ts := fmt.Sprintf("2026-12-%02dT00:00:00Z", 20-i)
-		state := "CLOSED"
-		if kind == "pr" {
-			state = "MERGED"
-		}
-		rows = append(rows, fmt.Sprintf(
-			`{"number":%d,"title":"%s item %d","state":"%s","url":"https://github.com/acme/repo/%s/%d","updatedAt":"%s"}`,
-			num, label, num, state, kind, num, ts))
+		num := 100 + i
+		items = append(items, fmt.Sprintf(
+			`{"number":%d,"title":"%s item %d","state":"closed","html_url":"https://github.com/acme/repo/%s/%d","updated_at":"2026-12-%02dT00:00:00Z","labels":[{"name":"bug"}]}`,
+			num, kind, num, kind, num, 20-i))
 	}
-	return "[" + strings.Join(rows, ",") + "]"
+	return fmt.Sprintf(`{"total_count":%d,"items":[%s]}`, total, strings.Join(items, ","))
 }
 
 // newFixture wires a recorder answering every query the pack makes,
@@ -124,17 +120,20 @@ jira.token_env=JIRA_API_TOKEN
 			return fixtureIssueJSON, nil
 		case c.args[0] == "api" && c.args[1] == "graphql":
 			return fixtureGraphQL, nil
-		case c.args[0] == "issue" && c.args[1] == "list":
-			label := c.args[5]
-			if label == "bug" {
-				return labelListFixture("bug", 100, 6, "issue"), nil
+		case c.args[0] == "api" && len(c.args) > 3 && c.args[3] == "search/issues":
+			q := ""
+			for _, a := range c.args {
+				if strings.HasPrefix(a, "q=") {
+					q = a[2:]
+				}
 			}
-			return labelListFixture("ready", 200, 6, "issue"), nil
-		case c.args[0] == "pr" && c.args[1] == "list":
-			if c.args[5] == "factory:ready" {
-				return labelListFixture("fix", 300, 2, "pr"), nil
+			switch {
+			case strings.Contains(q, "is:issue"):
+				return searchFixture("issue", 12, 10), nil
+			case strings.Contains(q, "is:pr"):
+				return searchFixture("pr", 2, 2), nil
 			}
-			return "[]", nil
+			return "", fmt.Errorf("unexpected search query %q", q)
 		}
 		return "", fmt.Errorf("unexpected call: %s %s", c.name, strings.Join(c.args, " "))
 	}
@@ -259,9 +258,10 @@ func TestBuildPackSectionsHistoryAndFootprint(t *testing.T) {
 
 	// Related: linked + cross-referenced + capped label-matched.
 	for _, want := range []string{
-		"- linked issue #9 (closed): Prior fix",
-		"- cross-referenced pr #7 (merged): Refactor gates",
-		"label-matched issue #", "label-matched pr #",
+		"- linked issue #9 (closed, labels: bug): Prior fix",
+		"- cross-referenced pr #7 (merged, labels: factory:review): Refactor gates",
+		"- label-matched issue #100 (closed, labels: bug):",
+		"- label-matched pr #100 (merged, labels: bug):",
 		"omitted: 2 label-matched items beyond the cap of 10",
 	} {
 		if !strings.Contains(out.Pack, want) {
@@ -329,8 +329,8 @@ func TestBuildNothingToSurface(t *testing.T) {
 			return `{"data":{"repository":{"issue":{"timelineItems":{"nodes":[]}}}}}`, nil
 		case c.args[0] == "issue" && c.args[1] == "view":
 			return `{"title":"Lonely","body":"nothing linked","labels":[],"state":"OPEN"}`, nil
-		case (c.args[0] == "issue" || c.args[0] == "pr") && c.args[1] == "list":
-			return "[]", nil
+		case c.args[0] == "api" && len(c.args) > 3 && c.args[3] == "search/issues":
+			return `{"total_count":0,"items":[]}`, nil
 		}
 		return "allen", nil
 	}}

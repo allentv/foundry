@@ -15,17 +15,23 @@ type Item struct {
 	Title   string
 	State   string
 	URL     string
-	Updated string // label-matched items only; sorts newest-first
+	Labels  []string // spec: each related item carries its labels
+	Updated string   // label-matched items only; sorts newest-first
 }
 
-// label renders the bullet prefix: "- label-matched pr #7 (merged):".
+// line renders the bullet: source, kind, number, state, labels, title,
+// URL — the spec scenario requires number, state, AND labels per item.
 func (it Item) line() string {
 	kind := "issue"
 	if it.Kind == "pr" {
 		kind = "pr"
 	}
-	s := fmt.Sprintf("- %s %s #%d (%s): %s", it.Source, kind, it.Number,
-		strings.ToLower(it.State), it.Title)
+	s := fmt.Sprintf("- %s %s #%d (%s", it.Source, kind, it.Number,
+		strings.ToLower(it.State))
+	if len(it.Labels) > 0 {
+		s += ", labels: " + strings.Join(it.Labels, ", ")
+	}
+	s += "): " + it.Title
 	if it.URL != "" {
 		s += " — " + it.URL
 	}
@@ -64,7 +70,7 @@ func relatedWork(deps Deps, opts Options, slug string, labels []string) (related
 		seen[fmt.Sprintf("%s#%d", it.Kind, it.Number)] = true
 	}
 
-	omitted, err := labelMatched(deps, opts, labels, opts.LimitOrDefault(), seen, &items)
+	omitted, err := labelMatched(deps, opts, slug, labels, opts.LimitOrDefault(), seen, &items)
 	if err != nil {
 		return relatedResult{}, err
 	}
@@ -94,15 +100,15 @@ func linkedWork(deps Deps, opts Options, slug string) ([]Item, error) {
         nodes{
           __typename
           ... on ConnectedEvent{subject{
-            ... on Issue{__typename number title state url}
-            ... on PullRequest{__typename number title state url}
+            ... on Issue{__typename number title state url labels(first:5){nodes{name}}}
+            ... on PullRequest{__typename number title state url labels(first:5){nodes{name}}}
           }}
           ... on ClosedEvent{closer{
-            ... on PullRequest{__typename number title state url}
+            ... on PullRequest{__typename number title state url labels(first:5){nodes{name}}}
           }}
           ... on CrossReferencedEvent{source{
-            ... on Issue{__typename number title state url}
-            ... on PullRequest{__typename number title state url}
+            ... on Issue{__typename number title state url labels(first:5){nodes{name}}}
+            ... on PullRequest{__typename number title state url labels(first:5){nodes{name}}}
           }}
         }
       }
@@ -170,11 +176,20 @@ type gqlNode struct {
 	Title    string `json:"title"`
 	State    string `json:"state"`
 	URL      string `json:"url"`
+	Labels   struct {
+		Nodes []struct {
+			Name string `json:"name"`
+		} `json:"nodes"`
+	} `json:"labels"`
 }
 
 func (n gqlNode) item(source, kind string) Item {
+	labels := make([]string, 0, len(n.Labels.Nodes))
+	for _, l := range n.Labels.Nodes {
+		labels = append(labels, l.Name)
+	}
 	return Item{Source: source, Kind: kind, Number: n.Number,
-		Title: n.Title, State: n.State, URL: n.URL}
+		Title: n.Title, State: n.State, URL: n.URL, Labels: labels}
 }
 
 // kind maps the node's __typename to the pack's item vocabulary.
@@ -186,40 +201,28 @@ func (n gqlNode) kind() string {
 }
 
 // labelMatched appends label-matched closed issues and merged PRs to
-// dst, capped at limit per kind, newest-first, deduped against seen;
-// it returns how many gathered items were omitted beyond the caps.
-func labelMatched(deps Deps, opts Options, labels []string, limit int, seen map[string]bool, dst *[]Item) (int, error) {
+// dst via two search queries — one per kind with a comma-OR label
+// qualifier, so the union over ALL the issue's labels is exact (no
+// label-count narrowing) — newest-first, capped at limit per kind.
+// The returned omitted count is exact: total_count minus what was
+// fetched, per kind. Duplicates against seen (linked work) are dropped.
+func labelMatched(deps Deps, opts Options, slug string, labels []string, limit int, seen map[string]bool, dst *[]Item) (int, error) {
 	if len(labels) == 0 {
 		return 0, nil
 	}
 	sorted := append([]string(nil), labels...)
 	sort.Strings(sorted)
-	if len(sorted) > maxMatchLabels {
-		sorted = sorted[:maxMatchLabels]
-	}
-
-	var issues, prs []Item
-	for _, l := range sorted {
-		oi, err := listWork(deps, opts.Target, "issue", l, limit)
-		if err != nil {
-			return 0, fmt.Errorf("label %q: %w", l, err)
-		}
-		op, err := listWork(deps, opts.Target, "pr", l, limit)
-		if err != nil {
-			return 0, fmt.Errorf("label %q: %w", l, err)
-		}
-		issues = append(issues, oi...)
-		prs = append(prs, op...)
-	}
 
 	omitted := 0
-	for _, group := range [][]Item{issues, prs} {
-		group = dedupeNewest(group)
-		if len(group) > limit {
-			omitted += len(group) - limit
-			group = group[:limit]
+	for _, kind := range []string{"issue", "pr"} {
+		items, total, err := searchWork(deps, opts.Target, slug, kind, sorted, limit)
+		if err != nil {
+			return 0, fmt.Errorf("label search: %w", err)
 		}
-		for _, it := range group {
+		if total > len(items) {
+			omitted += total - len(items)
+		}
+		for _, it := range items {
 			key := fmt.Sprintf("%s#%d", it.Kind, it.Number)
 			if seen[key] {
 				continue
@@ -231,65 +234,60 @@ func labelMatched(deps Deps, opts Options, labels []string, limit int, seen map[
 	return omitted, nil
 }
 
-// maxMatchLabels bounds how many of the issue's labels are matched
-// (each label costs two gh list queries).
-const maxMatchLabels = 2
-
-// listWork fetches closed issues or merged PRs carrying one label,
-// newest first, via the gh list seam.
-func listWork(deps Deps, target, kind, label string, limit int) ([]Item, error) {
-	var args []string
-	if kind == "issue" {
-		args = []string{"issue", "list", "--state", "closed"}
-	} else {
-		args = []string{"pr", "list", "--state", "merged"}
+// searchWork queries GitHub's search API for label-matched work of one
+// kind: `label:"a","b"` is comma-OR, so a single query covers every
+// matched label and its total_count is the exact union size. Results
+// are sorted newest-first (sort=updated) and bounded at limit.
+func searchWork(deps Deps, target, slug, kind string, labels []string, limit int) ([]Item, int, error) {
+	qualifier := make([]string, 0, len(labels))
+	for _, l := range labels {
+		qualifier = append(qualifier, `"`+strings.ReplaceAll(l, `"`, "")+`"`)
 	}
-	args = append(args, "--label", label,
-		"--limit", fmt.Sprint(limit),
-		"--json", "number,title,state,url,updatedAt")
-	out, err := deps.Capture(target, "gh", args...)
+	matched, state := "closed", "closed"
+	if kind == "pr" {
+		matched, state = "merged", "MERGED"
+	}
+	q := fmt.Sprintf("repo:%s is:%s is:%s label:%s",
+		slug, kind, matched, strings.Join(qualifier, ","))
+	out, err := deps.Capture(target, "gh", "api", "-X", "GET", "search/issues",
+		"-f", "q="+q,
+		"-f", "sort=updated",
+		"-f", "order=desc",
+		"-f", "per_page="+fmt.Sprint(limit))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	var rows []struct {
-		Number    int    `json:"number"`
-		Title     string `json:"title"`
-		State     string `json:"state"`
-		URL       string `json:"url"`
-		UpdatedAt string `json:"updatedAt"`
+	var resp struct {
+		TotalCount int `json:"total_count"`
+		Items      []struct {
+			Number    int    `json:"number"`
+			Title     string `json:"title"`
+			State     string `json:"state"`
+			URL       string `json:"html_url"`
+			UpdatedAt string `json:"updated_at"`
+			Labels    []struct {
+				Name string `json:"name"`
+			} `json:"labels"`
+		} `json:"items"`
 	}
-	if err := json.Unmarshal([]byte(out), &rows); err != nil {
-		return nil, err
+	if err := json.Unmarshal([]byte(out), &resp); err != nil {
+		return nil, 0, fmt.Errorf("search response: %w", err)
 	}
-	items := make([]Item, 0, len(rows))
-	for _, r := range rows {
+	items := make([]Item, 0, len(resp.Items))
+	for _, r := range resp.Items {
+		labels := make([]string, 0, len(r.Labels))
+		for _, l := range r.Labels {
+			labels = append(labels, l.Name)
+		}
+		st := r.State
+		if kind == "pr" {
+			st = state // is:merged matched — search reports the PR as "closed"
+		}
 		items = append(items, Item{Source: "label-matched", Kind: kind,
-			Number: r.Number, Title: r.Title, State: r.State,
-			URL: r.URL, Updated: r.UpdatedAt})
+			Number: r.Number, Title: r.Title, State: st,
+			URL: r.URL, Labels: labels, Updated: r.UpdatedAt})
 	}
-	return items, nil
-}
-
-// dedupeNewest keeps the first occurrence per kind+number after
-// ordering newest-first (updatedAt desc, number asc on ties).
-func dedupeNewest(items []Item) []Item {
-	sort.SliceStable(items, func(i, j int) bool {
-		if items[i].Updated != items[j].Updated {
-			return items[i].Updated > items[j].Updated
-		}
-		return items[i].Number < items[j].Number
-	})
-	out := items[:0]
-	seen := map[string]bool{}
-	for _, it := range items {
-		key := fmt.Sprintf("%s#%d", it.Kind, it.Number)
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		out = append(out, it)
-	}
-	return out
+	return items, resp.TotalCount, nil
 }
 
 // relatedBody renders the Related work section: every item in assembly

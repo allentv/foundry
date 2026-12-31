@@ -2,6 +2,7 @@ package contextpack
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,6 +129,16 @@ func loadSources(deps Deps, slug string) ([]source, []string, error) {
 	for _, k := range kinds {
 		if k.base == "" {
 			continue
+		}
+		// A base URL may never embed credentials: url.Error would
+		// echo userinfo into FOUNDRY warnings (spec: credential
+		// material never appears in output).
+		u, err := url.Parse(k.base)
+		if err != nil || u.Host == "" {
+			return nil, nil, fmt.Errorf("%s.base is not a valid URL: %q", k.kind, k.base)
+		}
+		if u.User != nil {
+			return nil, nil, fmt.Errorf("%s.base must not embed credentials — use %s.token_env", k.kind, k.kind)
 		}
 		token := ""
 		if k.tokenEnv != "" {

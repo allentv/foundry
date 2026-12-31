@@ -151,9 +151,13 @@ func Build(deps Deps, opts Options) (Output, error) {
 		return Output{}, fmt.Errorf("issue %s: %w", opts.Issue, err)
 	}
 
+	// Related work is advisory: a failed or refused GitHub query omits
+	// the section with a warning and the pack still ships (spec: source
+	// reads fail soft; only the issue itself is load-bearing).
 	rel, err := relatedWork(deps, opts, slug, info.Labels)
 	if err != nil {
-		return Output{}, fmt.Errorf("related work: %w", err)
+		warns = append(warns, fmt.Sprintf("FOUNDRY: context: related work: %v", err))
+		rel = relatedResult{}
 	}
 
 	hist, w := runHistory(opts.Target, opts.Issue, rel.Items)
@@ -204,7 +208,9 @@ func footprint(issue, depth string, sections, related, bytes int) string {
 
 // resolveSlug derives owner/repo from the target's origin remote
 // through the local git seam (no network: ls-remote --get-url only
-// echoes the configured URL).
+// echoes the configured URL). The slug is validated before anything
+// uses it: origin URLs are attacker-influenceable, and a slug with
+// path-traversal segments must never reach the config join.
 func resolveSlug(deps Deps, target string) (string, error) {
 	out, err := deps.Capture(target, "git", "ls-remote", "--get-url", "origin")
 	if err != nil {
@@ -213,7 +219,47 @@ func resolveSlug(deps Deps, target string) (string, error) {
 	if strings.TrimSpace(out) == "origin" {
 		return "", errors.New("no origin remote — the target needs a GitHub origin remote")
 	}
-	return registry.SlugFromRemoteURL(out)
+	slug, err := registry.SlugFromRemoteURL(out)
+	if err != nil {
+		return "", err
+	}
+	if !validSlug(slug) {
+		return "", fmt.Errorf("origin slug %q has invalid path segments", slug)
+	}
+	return slug, nil
+}
+
+// validSlug accepts exactly owner/repo with GitHub's character set —
+// no ".", "..", empty segments, or separators, so a crafted remote URL
+// cannot steer any path join outside its root.
+func validSlug(slug string) bool {
+	owner, repo, ok := strings.Cut(slug, "/")
+	if !ok || strings.Contains(repo, "/") {
+		return false
+	}
+	for _, seg := range []string{owner, repo} {
+		if seg == "" || seg == "." || seg == ".." {
+			return false
+		}
+		for _, r := range seg {
+			if !isSlugRune(r) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// isSlugRune accepts the character set GitHub allows in owner/repo
+// names: letters, digits, dot, hyphen, underscore.
+func isSlugRune(r rune) bool {
+	switch {
+	case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		return true
+	case r == '.' || r == '-' || r == '_':
+		return true
+	}
+	return false
 }
 
 // issueInfo is the parsed subset of the issue JSON the assembly needs.

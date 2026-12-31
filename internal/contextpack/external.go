@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -218,8 +219,9 @@ func adfText(raw json.RawMessage) string {
 	return strings.TrimSpace(strings.Join(parts, " "))
 }
 
-// collectADF walks a decoded ADF value collecting text-node strings in
-// document order.
+// collectADF walks a decoded ADF value collecting text-node strings.
+// Map keys are visited in sorted order so two runs over the same JSON
+// render identical text (Go map iteration is randomized).
 func collectADF(v any, out *[]string) {
 	switch t := v.(type) {
 	case map[string]any:
@@ -227,8 +229,13 @@ func collectADF(v any, out *[]string) {
 			*out = append(*out, s)
 			return
 		}
-		for _, val := range t {
-			collectADF(val, out)
+		keys := make([]string, 0, len(t))
+		for k := range t {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			collectADF(t[k], out)
 		}
 	case []any:
 		for _, item := range t {
